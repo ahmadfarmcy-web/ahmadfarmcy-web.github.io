@@ -320,11 +320,13 @@ function render(){renderOrd();
   if(canFold&&!showOld[tab])list=list.filter(i=>!isOld(i));
   const oldBtn=oldAll.length?`<button class="a fold" data-fold="1">${showOld[tab]?"▲ إخفاء الأقدم":`▼ أقدم من يومين (${oldAll.length}) — اضغط للعرض`}</button>`:"";
   const L=$("#list");
-  if(!list.length&&!oldBtn){L.innerHTML=`<div class="empty">${q?"مفيش نتيجة للبحث ده.<br>جرّب اسم الصنف أو اسم العميل أو جزء من رقم تليفونه.":tab==="archive"?"الأرشيف فاضي.<br>الصنف بيتنقل هنا لما يتسلّم للعميل أو لما تضغط «🗄 أرشفة».":tab==="ret"?"مفيش مرتجعات.<br>لو صنف مكتوب في الفاتورة وما وصلش، أو وصل وفيه مشكلة، اضغط «مرتجع» عليه.":tab==="nf"?"مفيش أصناف مش لاقيينها.<br>لو عميل طلب صنف وملقيناهوش، اضغط «❌ مش لاقيينه» على الصنف.":dayf!=="all"?"مفيش أصناف في اليوم ده.":tab==="needed"?"مفيش نواقص دلوقتي.<br>اضغط «+ صنف ناقص» عشان تضيف.":"مفيش أصناف هنا."}</div>`;return}
+  const supG={};if(!q&&tab==="ordered")src.ordered.forEach(i=>{const k=i.supplier||"بدون شركة";supG[k]=(supG[k]||0)+1});
+  const ordTop=Object.keys(supG).map(k=>`<button class="btn big" data-bulkarr="${esc(k)}" style="background:var(--ok)">✅ تم وصول طلبية ${esc(k)} (${supG[k]} صنف)</button>`).join("");
+  if(!list.length&&!oldBtn){L.innerHTML=ordTop+`<div class="empty">${q?"مفيش نتيجة للبحث ده.<br>جرّب اسم الصنف أو اسم العميل أو جزء من رقم تليفونه.":tab==="archive"?"الأرشيف فاضي.<br>الصنف بيتنقل هنا لما يتسلّم للعميل أو لما تضغط «🗄 أرشفة».":tab==="ret"?"مفيش مرتجعات.<br>لو صنف مكتوب في الفاتورة وما وصلش، أو وصل وفيه مشكلة، اضغط «مرتجع» عليه.":tab==="nf"?"مفيش أصناف مش لاقيينها.<br>لو عميل طلب صنف وملقيناهوش، اضغط «❌ مش لاقيينه» على الصنف.":dayf!=="all"?"مفيش أصناف في اليوم ده.":tab==="needed"?"مفيش نواقص دلوقتي.<br>اضغط «+ صنف ناقص» عشان تضيف.":"مفيش أصناف هنا."}</div>`;return}
   let last="";
   const srTop=q?`<div class="meta" style="margin:4px 2px 0">🔎 ${list.length} نتيجة في كل المراحل</div>`:"";
   const retTop=!q&&tab==="ret"&&items.some(i=>i.retState==="pending")?`<button class="btn big" data-sendret="1" style="background:var(--ord)">📤 رسالة مرتجعات لشركة</button>`:"";
-  L.innerHTML=srTop+retTop+list.map(i=>{
+  L.innerHTML=srTop+retTop+ordTop+list.map(i=>{
     const ag=ageOf(i),lb=q?SN[stg(i)]:tab==="ret"?(i.retState==="done"?"✅ تم عمل مرتجع":"↩ لازم يتعمل مرتجع"):U(i)?"🔥 مستعجل":tab==="archive"?dateTxt(i).split(" ").slice(0,-1).join(" "):ag<=0?"النهاردة":ag===1?"أمس":ag===2?"أول أمس":(tab==="arrived"?"أقدم":"أقدم — لسه مستني");
     const head=lb!==last?`<div class="sect${!q&&ag>1&&!U(i)&&tab!=="archive"&&tab!=="arrived"?" old":""}">${lb}</div>`:"";last=lb;
     const when=i.ts?.toDate?i.ts.toDate().toLocaleDateString("ar-EG",{day:"numeric",month:"short"}):"";
@@ -339,7 +341,7 @@ function render(){renderOrd();
     else if(stage==="nf")sl=["❌ مش لاقيينه"+(i.nfNote?" — "+esc(i.nfNote):""),"s-bad"];
     else if(i.archived||stage==="archive")sl=[i.retState==="done"?"↩ مرتجع — إشعار رقم "+esc(i.retNotice||"—"):i.delivered?"🤝 اتسلّم للعميل":i.notfound?"❌ مش لاقيينه":"🗄 مؤرشف","s-gray"];
     else if(i.status==="ordered")sl=["📦 اتطلب"+(i.supplier?" من "+esc(i.supplier):"")+" بواسطة "+esc(i.orderedBy||"")+" — مستني الوصول","s-ord"];
-    else if(i.status==="arrived")sl=[isC?(i.notified?"📞 العميل اتبلّغ — مستني يستلم":"✅ وصل — لازم تبلّغ العميل"):"✅ وصل","s-ok"];
+    else if(i.status==="arrived"){const ex=(i.invoiceNo?" • فاتورة رقم "+esc(i.invoiceNo):"")+(i.receivedBy?" • استلمها "+esc(i.receivedBy):"");sl=[isC?(i.notified?"📞 العميل اتبلّغ — مستني يستلم":"✅ وصل — لازم تبلّغ العميل")+ex:"✅ وصل"+ex,"s-ok"]}
     else if(isC&&(i.unav||[]).length&&(i.unav||[]).length>=sups().length)sl=["⚠️ مش موجود عند كل الشركات — لو مش هتلاقيه اضغط «مش لاقيينه»","s-bad"];
     const ordLine=`<div class="sline ${sl[1]}">${sl[0]}</div>`;
 const tel=String(i.phone||"").replace(/[^\d+]/g,"");
@@ -367,6 +369,7 @@ const tel=String(i.phone||"").replace(/[^\d+]/g,"");
 function waNum(p){let n=String(p).replace(/\D/g,"");if(n.startsWith("00"))n=n.slice(2);if(n.startsWith("0"))n="2"+n;return n}
 
 $("#list").onclick=async e=>{
+  const ba=e.target.closest("button[data-bulkarr]");if(ba)return askBulkArrive(ba.dataset.bulkarr);
   const sr=e.target.closest("button[data-sendret]");if(sr)return sendReturns();
   const f=e.target.closest("button[data-fold]");if(f){showOld[tab]=!showOld[tab];render();return}
   const b=e.target.closest("button[data-a]");if(!b)return;
@@ -391,6 +394,26 @@ $("#list").onclick=async e=>{
   if(a==="del"&&confirm(`تحذف «${it.name}»؟`))return deleteDoc(doc(db,"items",id));
 };
 
+
+function askBulkArrive(sup){
+  const L=items.filter(i=>i.status==="ordered"&&(i.supplier||"بدون شركة")===sup);
+  if(!L.length){say("مفيش أصناف مستنية من "+sup);return}
+  open(`<h2>تم وصول طلبية ${esc(sup)}</h2>
+  <p class="meta">${L.length} صنف. شيل العلامة من أي صنف ما وصلش، وهيفضل في «اتطلب».</p>
+  <input class="in" id="bi" placeholder="رقم الفاتورة" inputmode="text" autocomplete="off">
+  <input class="in" id="br" placeholder="اسم اللي استلم" value="${esc(me.name||"")}">
+  <div id="bl" style="max-height:38vh;overflow:auto;display:grid;gap:6px;margin:8px 0">${L.map(i=>`<label style="display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff"><input type="checkbox" value="${i.id}" checked style="width:20px;height:20px"><span style="flex:1">${esc(i.name)}${kindOf(i)==="customer"?" 👤":""}<small style="color:var(--mute)"> • ${esc(i.qty||1)}</small></span></label>`).join("")}</div>
+  <button class="btn" id="bok" style="background:var(--ok)">✅ تم الوصول</button><button class="a" id="bno">إلغاء</button>`);
+  $("#bno").onclick=close;
+  $("#bok").onclick=async()=>{
+    const ids=[...document.querySelectorAll("#bl input:checked")].map(x=>x.value);
+    if(!ids.length){say("اختار صنف واحد على الأقل");return}
+    const inv=$("#bi").value.trim(),who=$("#br").value.trim()||me.name;
+    close();
+    try{await Promise.all(ids.map(id=>updateDoc(doc(db,"items",id),{status:"arrived",arrivedBy:me.name,arrivedAt:serverTimestamp(),invoiceNo:inv,receivedBy:who})));
+      say(`✅ وصل ${ids.length} صنف من ${sup}${inv?" — فاتورة "+inv:""}`)}catch(err){wfail(err)}
+  };
+}
 const RET_WHY=["لم يصل (مكتوب في الفاتورة)","ناقص كمية","تالف","قرب انتهاء","غلط في الصنف"];
 function askArrive(it){
   open(`<h2>«${esc(it.name)}» وصل؟</h2>
@@ -579,13 +602,13 @@ function openAdd(pre={}){
   $("#n").focus();
   attachSuggest($("#n"),()=>$("#k").focus());
   $("#n").oninput=()=>{
-    const v=norm($("#n").value),d=v.length>1&&items.find(i=>i.status!=="arrived"&&norm(i.name)===v);
+    const v=norm($("#n").value),d=v.length>1&&items.find(i=>(i.status==="needed"||i.status==="ordered")&&norm(i.name)===v);
     $("#dup").innerHTML=d?`<div class="warn">⚠️ «${esc(d.name)}» ${d.status==="ordered"?"اتطلب بالفعل بواسطة "+esc(d.orderedBy||"زميل"):"مسجّل بالفعل"} — متضيفوش تاني.</div>`:"";
   };
   if(pre.name)$("#n").oninput();
   $("#sv").onclick=async()=>{
     const name=$("#n").value.trim();if(!name){$("#n").focus();return}
-    const d=items.find(i=>i.status!=="arrived"&&norm(i.name)===norm(name));
+    const d=items.find(i=>(i.status==="needed"||i.status==="ordered")&&norm(i.name)===norm(name));
     if(d&&!confirm("الصنف ده موجود بالفعل. تضيفه برضو؟"))return;
     put({name,qty:$("#k").value||1,kind:kd,customer:kd==="customer"?$("#cu").value.trim():"",phone:kd==="customer"?$("#ph").value.trim():"",note:$("#nt").value.trim(),urgent:$("#ur").checked}).catch(wfail);
     close();
@@ -614,7 +637,7 @@ function bulk(){
   open(`<h2>لصق من إكسل</h2><p class="meta">انسخ عمود الأسماء (ولو عايز الكمية في العمود اللي بعده) والصقه هنا. صنف في كل سطر.</p>
   <textarea class="in" id="tx" rows="8"></textarea><button class="btn" id="go">إضافة الكل</button>`);
   $("#go").onclick=async()=>{
-    const have=new Set(items.filter(i=>i.status!=="arrived").map(i=>norm(i.name)));let n=0,sk=0;
+    const have=new Set(items.filter(i=>(i.status==="needed"||i.status==="ordered")).map(i=>norm(i.name)));let n=0,sk=0;
     for(const line of $("#tx").value.split(/\r?\n/)){
       const [nm,q]=line.split("\t").map(s=>s.trim());if(!nm)continue;
       if(have.has(norm(nm))){sk++;continue}
@@ -780,7 +803,8 @@ function importSheet(){
   <label class="btn" style="text-align:center;position:relative;overflow:hidden;display:block">📂 اختيار ملف<input id="xf" type="file" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0"></label>
   <button class="btn" id="xp" style="background:var(--ord)">📋 لصق اللي نسخته من إكسل</button>
   <textarea class="in" id="xt" rows="7" placeholder="أو اضغط ضغطة طويلة هنا واختار «لصق»"></textarea>
-  <button class="btn" id="xg">استيراد</button><button class="a" id="xc">إلغاء</button>`);
+  <button class="btn" id="xg">استيراد</button><button class="btn" id="xdel" style="background:var(--bad)">🗑 حذف دفعة إكسل اتسجلت قبل كده</button><button class="a" id="xc">إلغاء</button>`);
+  $("#xdel").onclick=bulkDelete;
   $("#xc").onclick=close;
   $("#xp").onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)throw 0;$("#xt").value=t}catch(e){$("#xt").focus();say("اضغط ضغطة طويلة جوه الخانة واختار «لصق».")}};
   $("#xf").onchange=async e=>{
@@ -790,12 +814,27 @@ function importSheet(){
         if(!window.XLSX)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
         const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
         const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
-        $("#xt").value=rows.map(r=>r.slice(0,2).join("\t")).join("\n");
+        const NUM=v=>{const t=a2e(String(v)).trim().replace(/,/g,"");return /^\d+(\.\d+)?$/.test(t)?parseFloat(t):null};
+        let ni=-1,qi=-1,st=0;
+        for(let k=0;k<Math.min(rows.length,10)&&ni<0;k++){
+          const r=rows[k].map(x=>String(x).trim());
+          const a=r.findIndex(x=>/^(الصنف|اسم الصنف|اسم|الاسم|البيان|name|item)/i.test(x));
+          if(a>=0){ni=a;qi=r.findIndex(x=>/(كمية|الكمية|العدد|عدد|الرصيد المطلوب|المطلوب|qty|quantity)/i.test(x));st=k+1}
+        }
+        const out=[];
+        for(const r of rows.slice(st)){
+          let n=ni,q=qi;
+          if(n<0){n=r.findIndex(x=>String(x).trim()&&NUM(x)===null);if(n<0)continue;q=r.findIndex((x,j)=>j>n&&NUM(x)!==null)}
+          const nm=String(r[n]||"").trim();if(!nm)continue;
+          const qv=q>=0?NUM(r[q]):null;
+          out.push(nm+"\t"+(qv&&qv>0?Math.round(qv):""));
+        }
+        $("#xt").value=out.join("\n");
       }else $("#xt").value=await f.text();
     }catch(err){say("مقدرتش أقرا الملف. افتحه في إكسل وانسخ الأصناف والصقها هنا.")}
   };
   $("#xg").onclick=async()=>{
-    const have=new Set(items.filter(i=>i.status!=="arrived").map(i=>norm(i.name)));
+    const have=new Set(items.filter(i=>(i.status==="needed"||i.status==="ordered")).map(i=>norm(i.name)));
     let added=0,skipped=0,first=true;
     for(let line of $("#xt").value.split(/\r?\n/)){
       line=line.trim();if(!line)continue;
@@ -803,11 +842,30 @@ function importSheet(){
       const nm=c[0];if(!nm)continue;
       if(first){first=false;if(/^(الصنف|اسم|الاسم|name|item|م|#)/i.test(nm))continue}
       if(have.has(norm(nm))){skipped++;continue}
-      have.add(norm(nm));put({name:nm,qty:parseInt(c[1])||1}).catch(wfail);added++;
+      have.add(norm(nm));put({name:nm,qty:parseInt(a2e(c[1]||""))||1}).catch(wfail);added++;
     }
     close();
     say(`اتضاف ${added} صنف${skipped?`، وتخطيت ${skipped} مكرر`:""}`);
   };
+}
+
+function bulkDelete(){
+  const el=items.filter(i=>i.status==="needed"&&!i.archived&&!i.retState&&!i.notfound&&tmOf(i.ts)).sort((a,b)=>tmOf(a.ts)-tmOf(b.ts));
+  const B=[];
+  for(const i of el){const t=tmOf(i.ts),l=B[B.length-1];
+    if(l&&l.by===i.by&&t-l.last<=20000){l.it.push(i);l.last=t}else B.push({by:i.by,it:[i],first:t,last:t})}
+  const bt=B.filter(b=>b.it.length>=4).reverse();
+  const dl=t=>{const a=bdAge(t);return a===0?"اليوم":a===1?"أمس":a===2?"أول أمس":new Date(t).toLocaleDateString("ar-EG")};
+  open(`<h2>حذف دفعة إكسل</h2><p class="meta">دي مجموعات الأصناف اللي اتسجلت مرة واحدة ورا بعض (غالبًا استيراد إكسل). اختار الدفعة وهتتحذف كلها.</p>
+  <div style="max-height:55vh;overflow:auto">${bt.map((b,k)=>`<div style="padding:8px 0;border-bottom:1px solid #0002"><b>${dl(b.first)} • ${new Date(b.first).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})}</b> — ${b.it.length} صنف • ${esc(b.by||"")}<br><span class="meta">${b.it.slice(0,3).map(x=>esc(x.name)).join(" ، ")}…</span><button class="btn" data-bk="${k}" style="background:var(--bad);margin-top:6px">🗑 احذف الدفعة دي (${b.it.length})</button></div>`).join("")||'<p class="meta">مفيش دفعات استيراد ظاهرة.</p>'}</div>
+  <button class="a" id="bdno">إغلاق</button>`);
+  $("#bdno").onclick=close;
+  document.querySelectorAll("[data-bk]").forEach(btn=>btn.onclick=()=>{
+    const b=bt[+btn.dataset.bk];
+    open(`<h2>تأكيد الحذف</h2><p class="meta">هتحذف <b>${b.it.length}</b> صنف نهائيًا ومينفعش يترجعوا.</p><button class="btn" id="bdy" style="background:var(--bad)">🗑 أيوه، احذف الدفعة</button><button class="a" id="bdn">إلغاء</button>`);
+    $("#bdn").onclick=bulkDelete;
+    $("#bdy").onclick=async()=>{try{await Promise.all(b.it.map(x=>deleteDoc(doc(db,"items",x.id))));close();say("اتحذف "+b.it.length+" صنف")}catch(err){wfail(err)}};
+  });
 }
 $("#oimp").onclick=importSheet;
 const kindOf=i=>i.kind||((i.customer||i.phone)?"customer":"stock");
