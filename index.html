@@ -661,7 +661,7 @@ function renderOrd(){
   const need=items.filter(i=>i.status==="needed"&&(!q||norm(i.name).includes(q))&&(okind==="all"||kindOf(i)===okind)&&(oday==="all"||bdAge(tmOf(i.ts)||Date.now())===+oday));
   const ok=need.filter(i=>!(i.unav||[]).includes(cur)).sort((x,y)=>(bdAge(tmOf(x.ts)||Date.now())-bdAge(tmOf(y.ts)||Date.now()))||((kindOf(y)==="customer"?1:0)-(kindOf(x)==="customer"?1:0))||((y.urgent?1:0)-(x.urgent?1:0))||((tmOf(y.ts)||Date.now())-(tmOf(x.ts)||Date.now()))),no=need.filter(i=>(i.unav||[]).includes(cur));
   const done=items.filter(i=>sess.has(i.id)&&i.status==="ordered");
-  const nm=i=>{const bits=["الكمية "+esc(i.qty||1)];if(kindOf(i)==="customer"&&i.customer)bits.push("العميل: "+esc(i.customer));if(i.note)bits.push(esc(i.note));if((i.unav||[]).length&&!(i.unav||[]).includes(cur))bits.push("مش موجود عند "+esc(i.unav.join("، ")));return `<div class="onm">${i.urgent?"🔥 ":""}${kindOf(i)==="customer"?"👤 ":""}${esc(i.name)}${bits.length?`<small>${bits.join(" • ")}</small>`:""}</div>`};
+  const nm=i=>{const bits=["الكمية "+esc(i.qty||1)];if(i.price)bits.push("سعر "+i.price);if(kindOf(i)==="customer"&&i.customer)bits.push("العميل: "+esc(i.customer));if(i.note)bits.push(esc(i.note));if((i.unav||[]).length&&!(i.unav||[]).includes(cur))bits.push("مش موجود عند "+esc(i.unav.join("، ")));return `<div class="onm">${i.urgent?"🔥 ":""}${kindOf(i)==="customer"?"👤 ":""}${esc(i.name)}${bits.length?`<small>${bits.join(" • ")}</small>`:""}</div>`};
   let lastAge=null;
   const dayLbl=a=>{const d=new Date(BD(Date.now())-a*864e5+432e5).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"});return (a<=0?"اليوم":a===1?"أمس":a===2?"أول أمس":"أقدم")+" — "+d};
   let h=ok.map(i=>{const a=bdAge(tmOf(i.ts)||Date.now()),hd=(oday==="all"&&a!==lastAge)?`<div class="sect${a>1?" old":""}">${dayLbl(a)}</div>`:"";lastAge=a;
@@ -669,6 +669,8 @@ function renderOrd(){
   if(!ok.length)h+=`<div class="empty">${q?"مفيش صنف بالاسم ده.":"مفيش نواقص متبقية للطلب من "+esc(cur)+" 🎉"}</div>`;
   if(no.length)h+=`<div class="sect">مش موجود عند ${esc(cur)}</div>`+no.map(i=>`<div class="orow off" data-id="${i.id}">${nm(i)}<button class="a" data-o="undono">رجّعه</button></div>`).join("");
   if(done.length)h+=`<div class="sect">اتطلب دلوقتي من الشركة</div>`+done.map(i=>`<div class="orow done" data-id="${i.id}"><div class="onm">${esc(i.name)}<small>اتطلب من ${esc(i.supplier||"")}</small></div><button class="a" data-o="undoyes">تراجع</button></div>`).join("");
+  const tot=ok.reduce((a,i)=>a+(+i.price||0)*(+i.qty||1),0),np=ok.filter(i=>!i.price).length;
+  if(ok.length&&tot>0)h+=`<div class="sect" style="font-size:1.05em;text-align:center">💰 إجمالي تكلفة الطلبية: <b>${tot.toLocaleString("en-US",{maximumFractionDigits:2})}</b> جنيه${np?`<br><small>(${np} صنف من غير سعر مش محسوبين)</small>`:""}</div>`;
   if(ok.length)h+=`<button class="btn big" data-o="link" style="background:var(--ord)">🔗 إرسال القايمة (${ok.length} صنف) بلينك للشركة</button>`;
   if(done.length)h+=`<button class="btn big" data-o="send">📤 إرسال الطلب (${done.length} صنف) على واتساب</button>`;
   $("#olist").innerHTML=h;
@@ -815,19 +817,19 @@ function importSheet(){
         const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
         const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
         const NUM=v=>{const t=a2e(String(v)).trim().replace(/,/g,"");return /^\d+(\.\d+)?$/.test(t)?parseFloat(t):null};
-        let ni=-1,qi=-1,st=0;
+        let ni=-1,qi=-1,pi=-1,st=0;
         for(let k=0;k<Math.min(rows.length,10)&&ni<0;k++){
           const r=rows[k].map(x=>String(x).trim());
           const a=r.findIndex(x=>/^(الصنف|اسم الصنف|اسم|الاسم|البيان|name|item)/i.test(x));
-          if(a>=0){ni=a;qi=r.findIndex(x=>/(كمية|الكمية|العدد|عدد|الرصيد المطلوب|المطلوب|qty|quantity)/i.test(x));st=k+1}
+          if(a>=0){ni=a;qi=r.findIndex(x=>/(كمية|الكمية|العدد|عدد|الرصيد المطلوب|المطلوب|qty|quantity)/i.test(x));pi=r.findIndex(x=>/(سعر|السعر|التكلفة|price|cost)/i.test(x));st=k+1}
         }
         const out=[];
         for(const r of rows.slice(st)){
-          let n=ni,q=qi;
-          if(n<0){n=r.findIndex(x=>String(x).trim()&&NUM(x)===null);if(n<0)continue;q=r.findIndex((x,j)=>j>n&&NUM(x)!==null)}
+          let n=ni,q=qi,pr=pi;
+          if(n<0){n=r.findIndex(x=>String(x).trim()&&NUM(x)===null);if(n<0)continue;q=r.findIndex((x,j)=>j>n&&NUM(x)!==null);pr=q<0?-1:r.findIndex((x,j)=>j>q&&NUM(x)!==null)}
           const nm=String(r[n]||"").trim();if(!nm)continue;
           const qv=q>=0?NUM(r[q]):null;
-          out.push(nm+"\t"+(qv&&qv>0?Math.round(qv):""));
+          const pv=pr>=0?NUM(r[pr]):null;out.push(nm+"\t"+(qv&&qv>0?Math.round(qv):"")+"\t"+(pv&&pv>0?pv:""));
         }
         $("#xt").value=out.join("\n");
       }else $("#xt").value=await f.text();
@@ -842,7 +844,7 @@ function importSheet(){
       const nm=c[0];if(!nm)continue;
       if(first){first=false;if(/^(الصنف|اسم|الاسم|name|item|م|#)/i.test(nm))continue}
       if(have.has(norm(nm))){skipped++;continue}
-      have.add(norm(nm));put({name:nm,qty:parseInt(a2e(c[1]||""))||1}).catch(wfail);added++;
+      have.add(norm(nm));put({name:nm,qty:parseInt(a2e(c[1]||""))||1,...(parseFloat(a2e(c[2]||""))>0?{price:parseFloat(a2e(c[2]))}:{})}).catch(wfail);added++;
     }
     close();
     say(`اتضاف ${added} صنف${skipped?`، وتخطيت ${skipped} مكرر`:""}`);
