@@ -154,6 +154,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
   <div class="tools">
     <button class="btn big" id="ordmode">📞 وضع الطلب من شركة</button>
     <button class="btn big" id="dbtmode" style="background:var(--need)">💬 مطالبة العملاء</button>
+    <button class="btn big" id="olgmode" style="background:#5b4b9a">📚 سجل الطلبيات</button>
     <button class="btn big" id="vfmode" style="background:#c0392b">💵 تحويلات فودافون كاش</button>
     <button class="a hide" id="pend" style="border-color:var(--bad);color:var(--bad);font-weight:700;padding:12px"></button>
     <input class="in" id="q" type="search" placeholder="ابحث بالصنف أو اسم العميل أو رقم تليفونه">
@@ -165,7 +166,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
       <button class="tab" role="tab" data-t="nf">مش لاقيينه<b id="c5">0</b></button>
       <button class="tab" role="tab" data-t="archive">أرشيف<b id="c6">0</b></button>
     </div>
-    <div class="seg" id="kindf" style="grid-template-columns:repeat(3,1fr)"><button data-k="all">الكل</button><button data-k="stock">📦 نواقص المخزن</button><button data-k="customer">👤 طلبات العملاء</button></div>
+    <div class="seg" id="kindf" style="grid-template-columns:repeat(4,1fr)"><button data-k="all">الكل</button><button data-k="stock">📦 المخزن</button><button data-k="customer">👤 العملاء</button><button data-k="cosmo">🧴 تجميل</button></div>
     <div class="seg" id="dayf"></div>
   </div>
   <main id="list"></main>
@@ -176,7 +177,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
   <div class="ordh"><button class="a" id="oback">← رجوع</button><b>طلب من شركة</b><span id="ocount"></span></div>
   <div class="chips" id="chips"></div>
   <div class="oq" style="display:flex;gap:8px"><input class="in" id="oq" type="search" placeholder="ابحث عن صنف" style="flex:1"><button class="a" id="oimp" style="white-space:nowrap">📥 استيراد إكسل</button></div>
-  <div class="seg" id="okf" style="grid-template-columns:repeat(3,1fr);padding:8px 16px 0"><button data-k="all">الكل</button><button data-k="stock">📦 المخزن</button><button data-k="customer">👤 العملاء</button></div>
+  <div class="seg" id="okf" style="grid-template-columns:repeat(4,1fr);padding:8px 16px 0"><button data-k="all">الكل</button><button data-k="stock">📦 المخزن</button><button data-k="customer">👤 العملاء</button><button data-k="cosmo">🧴 تجميل</button></div>
   <div class="seg" id="odf" style="padding:8px 16px 0"></div>
   <div class="ordb" id="olist"></div>
 </div>
@@ -197,6 +198,13 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
   <div class="dtop"><div class="sum" id="vsum"></div>
     <div class="row2"><input class="in" id="vq" type="search" placeholder="ابحث بالاسم أو الرقم أو المبلغ" style="flex:1;min-width:180px"></div></div>
   <div class="lst" id="vlist"></div>
+</div>
+
+<div id="olg" class="dbt hide">
+  <div class="ordh"><button class="a" id="olback">← رجوع</button><b>سجل الطلبيات</b><span></span></div>
+  <div class="dtop"><div class="row2" id="olchips"></div>
+    <div class="row2"><input class="in" id="olq" type="search" placeholder="ابحث باسم صنف" style="flex:1;min-width:180px"></div><div class="sum" id="olsum"></div></div>
+  <div class="lst" id="ollist"></div>
 </div>
 
 <div id="toast" class="hide" role="status"></div>
@@ -364,7 +372,7 @@ const tel=String(i.phone||"").replace(/[^\d+]/g,"");
     const unnf=stage==="nf"?`<button class="a" data-a="unnf">↩ رجّعه للطلب</button>`:"";
     const restore=stage==="archive"?`<button class="a" data-a="restore">↩ إرجاع من الأرشيف</button>`:"";
     return head+`<article class="item ${i.status}${i.urgent?" urgent":""}${stage==="nf"?" nf":""}${stage==="ret"?" ret":""}" data-id="${i.id}">
-      <div class="dtop"><div class="nm">${i.urgent?"🔥 ":""}${kindOf(i)==="customer"?"👤 ":""}${esc(i.name)}</div><div class="qty">${esc(i.qty||1)}</div></div>
+      <div class="dtop"><div class="nm">${i.urgent?"🔥 ":""}${kindOf(i)==="customer"?"👤 ":kindOf(i)==="cosmo"?"🧴 ":""}${esc(i.name)}</div><div class="qty">${esc(i.qty||1)}</div></div>
       <div class="meta">${esc(i.by||"")} • شيفت ${esc(i.shift||"")} ${when?"• "+when:""}${i.customer||i.phone?`<br>العميل: ${esc(i.customer||"")} <span dir="ltr">${esc(i.phone||"")}</span>${i.notified?` <b class="flag" style="color:var(--ok)">✔ اتبلّغ</b>`:""}`:""}${i.note?`<br>${esc(i.note)}`:""}</div>
       ${stepper}${ordLine}
       <div class="acts">
@@ -595,9 +603,9 @@ function attachSuggest(inp,onpick){
 }
 
 function openAdd(pre={}){
-  let kd=pre.kind==="customer"?"customer":"stock";
+  let kd=pre.kind==="customer"?"customer":pre.kind==="cosmo"?"cosmo":"stock";
   open(`<h2>صنف ناقص</h2>
-  <div class="seg" id="kd"><button data-k="stock" aria-pressed="${kd==="stock"}">📦 نقص مخزن</button><button data-k="customer" aria-pressed="${kd==="customer"}">👤 طلب عميل</button></div>
+  <div class="seg" id="kd"><button data-k="stock" aria-pressed="${kd==="stock"}">📦 نقص مخزن</button><button data-k="customer" aria-pressed="${kd==="customer"}">👤 طلب عميل</button><button data-k="cosmo" aria-pressed="${kd==="cosmo"}">🧴 تجميل</button></div>
   <div class="row"><input class="in" id="n" placeholder="اسم الصنف" autocomplete="off" value="${esc(pre.name||"")}"><input class="in" id="k" type="number" min="1" value="1" inputmode="numeric"></div>
   <div id="dup"></div>
   <div id="cf" class="${kd==="customer"?"":"hide"}" style="display:grid;gap:10px"><input class="in" id="cu" placeholder="اسم العميل">
@@ -629,7 +637,7 @@ const put=o=>addDoc(collection(db,"items"),{customer:"",phone:"",note:"",kind:"s
 function askEdit(it){
   let kd=kindOf(it);
   open(`<h2>تعديل الصنف</h2>
-  <div class="seg" id="ekd"><button data-k="stock" aria-pressed="${kd==="stock"}">📦 نقص مخزن</button><button data-k="customer" aria-pressed="${kd==="customer"}">👤 طلب عميل</button></div>
+  <div class="seg" id="ekd"><button data-k="stock" aria-pressed="${kd==="stock"}">📦 نقص مخزن</button><button data-k="customer" aria-pressed="${kd==="customer"}">👤 طلب عميل</button><button data-k="cosmo" aria-pressed="${kd==="cosmo"}">🧴 تجميل</button></div>
   <div class="row"><input class="in" id="en" placeholder="اسم الصنف" value="${esc(it.name)}"><input class="in" id="ek" type="number" min="1" value="${esc(it.qty||1)}" inputmode="numeric"></div>
   <div id="ecf" class="${kd==="customer"?"":"hide"}" style="display:grid;gap:10px"><input class="in" id="ec" placeholder="اسم العميل" value="${esc(it.customer||"")}">
   <input class="in" id="ep" type="tel" placeholder="رقم العميل" dir="ltr" value="${esc(it.phone||"")}"></div>
@@ -669,7 +677,7 @@ function renderOrd(){
   const need=items.filter(i=>i.status==="needed"&&(!q||norm(i.name).includes(q))&&(okind==="all"||kindOf(i)===okind)&&(oday==="all"||bdAge(tmOf(i.ts)||Date.now())===+oday));
   const ok=need.filter(i=>!(i.unav||[]).includes(cur)).sort((x,y)=>(bdAge(tmOf(x.ts)||Date.now())-bdAge(tmOf(y.ts)||Date.now()))||((kindOf(y)==="customer"?1:0)-(kindOf(x)==="customer"?1:0))||((y.urgent?1:0)-(x.urgent?1:0))||((tmOf(y.ts)||Date.now())-(tmOf(x.ts)||Date.now()))),no=need.filter(i=>(i.unav||[]).includes(cur));
   const done=items.filter(i=>sess.has(i.id)&&i.status==="ordered");
-  const nm=i=>{const bits=["الكمية "+esc(i.qty||1)];if(i.price)bits.push("سعر "+i.price);if(kindOf(i)==="customer"&&i.customer)bits.push("العميل: "+esc(i.customer));if(i.note)bits.push(esc(i.note));if((i.unav||[]).length&&!(i.unav||[]).includes(cur))bits.push("مش موجود عند "+esc(i.unav.join("، ")));return `<div class="onm">${i.urgent?"🔥 ":""}${kindOf(i)==="customer"?"👤 ":""}${esc(i.name)}${bits.length?`<small>${bits.join(" • ")}</small>`:""}</div>`};
+  const nm=i=>{const bits=["الكمية "+esc(i.qty||1)];if(i.price)bits.push("سعر "+i.price);if(kindOf(i)==="customer"&&i.customer)bits.push("العميل: "+esc(i.customer));if(i.note)bits.push(esc(i.note));if((i.unav||[]).length&&!(i.unav||[]).includes(cur))bits.push("مش موجود عند "+esc(i.unav.join("، ")));return `<div class="onm">${i.urgent?"🔥 ":""}${kindOf(i)==="customer"?"👤 ":kindOf(i)==="cosmo"?"🧴 ":""}${esc(i.name)}${bits.length?`<small>${bits.join(" • ")}</small>`:""}</div>`};
   let lastAge=null;
   const dayLbl=a=>{const d=new Date(BD(Date.now())-a*864e5+432e5).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"});return (a<=0?"اليوم":a===1?"أمس":a===2?"أول أمس":"أقدم")+" — "+d};
   let h=ok.map((i,ix)=>{const a=bdAge(tmOf(i.ts)||Date.now()),hd=(oday==="all"&&a!==lastAge)?`<div class="sect${a>1?" old":""}">${dayLbl(a)}</div>`:"";lastAge=a;
@@ -815,6 +823,7 @@ function importSheet(){
   <p class="meta">الصق الأصناف من إكسل (عمود الاسم، وبعده عمود الكمية لو موجود)، أو اختار ملف إكسل/CSV. صنف في كل سطر. بتتسجل كـ «نقص مخزن».</p>
   <label class="btn" style="text-align:center;position:relative;overflow:hidden;display:block">📂 اختيار ملف<input id="xf" type="file" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0"></label>
   <button class="btn" id="xp" style="background:var(--ord)">📋 لصق اللي نسخته من إكسل</button>
+  <label class="meta" style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" id="xco" style="width:20px;height:20px"> 🧴 الأصناف دي تجميل / كوزمو</label>
   <textarea class="in" id="xt" rows="7" placeholder="أو اضغط ضغطة طويلة هنا واختار «لصق»"></textarea>
   <button class="btn" id="xg">استيراد</button><button class="btn" id="xdel" style="background:var(--bad)">🗑 حذف دفعة إكسل اتسجلت قبل كده</button><button class="a" id="xc">إلغاء</button>`);
   $("#xdel").onclick=bulkDelete;
@@ -855,7 +864,7 @@ function importSheet(){
       const nm=c[0];if(!nm)continue;
       if(first){first=false;if(/^(الصنف|اسم|الاسم|name|item|م|#)/i.test(nm))continue}
       if(have.has(norm(nm))){skipped++;continue}
-      have.add(norm(nm));put({name:nm,qty:parseInt(a2e(c[1]||""))||1,...(parseFloat(a2e(c[2]||""))>0?{price:parseFloat(a2e(c[2]))}:{})}).catch(wfail);added++;
+      have.add(norm(nm));put({name:nm,qty:parseInt(a2e(c[1]||""))||1,kind:$("#xco")&&$("#xco").checked?"cosmo":"stock",...(parseFloat(a2e(c[2]||""))>0?{price:parseFloat(a2e(c[2]))}:{})}).catch(wfail);added++;
     }
     close();
     say(`اتضاف ${added} صنف${skipped?`، وتخطيت ${skipped} مكرر`:""}`);
@@ -1064,6 +1073,31 @@ function showVf(){
 $("#vfmode").onclick=showVf;
 $("#vback").onclick=()=>$("#vfc").classList.add("hide");
 $("#vq").oninput=renderVf;
+
+/* ===== سجل الطلبيات لكل شركة ===== */
+let olSup="";
+function renderOlg(){
+  const ord=items.filter(i=>i.status!=="needed"&&(i.orderedAt||i.supplier));
+  const names=[...new Set(ord.map(i=>i.supplier||"بدون شركة"))].sort();
+  if(!names.includes(olSup))olSup=names[0]||"";
+  $("#olchips").innerHTML=names.map(n=>`<button class="chip" data-s="${esc(n)}" aria-pressed="${n===olSup}">${esc(n)} (${ord.filter(i=>(i.supplier||"بدون شركة")===n).length})</button>`).join("")||'<span class="meta">مفيش طلبيات اتسجلت لسه.</span>';
+  const q=norm($("#olq").value||"");
+  const L=ord.filter(i=>(i.supplier||"بدون شركة")===olSup&&(!q||norm(i.name).includes(q))).sort((a,b)=>(tmOf(b.orderedAt)||tmOf(b.ts))-(tmOf(a.orderedAt)||tmOf(a.ts)));
+  const days=new Map();
+  for(const i of L){const t=tmOf(i.orderedAt)||tmOf(i.ts),k=t?BD(t):0;if(!days.has(k))days.set(k,[]);days.get(k).push(i)}
+  const cost=a=>a.reduce((x,i)=>x+(+i.price||0)*(+i.qty||1),0);
+  $("#olsum").innerHTML=`<span>إجمالي الأصناف: <b>${L.length}</b></span><span>الإجمالي بالسعر: <b>${money(cost(L))}</b> جنيه</span>`;
+  const st=i=>i.retState?"↩ مرتجع":i.status==="arrived"?"✅ وصل"+(i.invoiceNo?" • فاتورة "+esc(i.invoiceNo):""):"⏳ اتطلب";
+  $("#ollist").innerHTML=[...days.entries()].map(([k,a])=>{
+    const lbl=k?new Date(k+432e5).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit",year:"numeric"}):"بدون تاريخ";
+    const ar=bdAge(k||Date.now()),nm=k?(ar===0?"اليوم":ar===1?"أمس":ar===2?"أول أمس":""):"";
+    const tt=cost(a);
+    return `<div class="sect">${nm?nm+" — ":""}${lbl} • ${a.length} صنف${tt?" • "+money(tt)+" جنيه":""}</div>`+a.map(i=>`<div class="orow"><div class="onm">${kindOf(i)==="cosmo"?"🧴 ":""}${esc(i.name)}<small>الكمية ${esc(i.qty||1)}${i.price?" • سعر "+i.price:""} • ${st(i)}${i.orderedBy?" • طلبها "+esc(i.orderedBy):""}</small></div></div>`).join("")}).join("")||'<div class="empty">مفيش أصناف.</div>';
+}
+$("#olgmode").onclick=()=>{$("#olg").classList.remove("hide");renderOlg()};
+$("#olback").onclick=()=>$("#olg").classList.add("hide");
+$("#olq").oninput=renderOlg;
+$("#olchips").onclick=e=>{const b=e.target.closest("button[data-s]");if(!b)return;olSup=b.dataset.s;renderOlg()};
 </script>
 </body>
 </html>
