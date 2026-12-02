@@ -130,7 +130,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
 .dc .bt{display:flex;flex-direction:column;gap:6px}
 .wa{background:#1fa855;color:#fff;border-radius:12px;padding:12px 14px;font-weight:700;text-decoration:none;white-space:nowrap;border:0;font-size:15px}
 </style>
-</head>
+<style id="qacss">.qa{display:flex;flex-direction:column;gap:2px;margin-inline:6px}.qa button{border:1px solid #0003;background:#fff;border-radius:6px;font-size:11px;line-height:1;padding:5px 9px;cursor:pointer}.qa button:active{background:#ddd}</style><style>.sq{font-size:10px;color:#888;min-width:18px;text-align:center;flex:none}</style></head>
 <body>
 
 <section id="login" class="hide">
@@ -154,6 +154,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
   <div class="tools">
     <button class="btn big" id="ordmode">📞 وضع الطلب من شركة</button>
     <button class="btn big" id="dbtmode" style="background:var(--need)">💬 مطالبة العملاء</button>
+    <button class="btn big" id="vfmode" style="background:#c0392b">💵 تحويلات فودافون كاش</button>
     <button class="a hide" id="pend" style="border-color:var(--bad);color:var(--bad);font-weight:700;padding:12px"></button>
     <input class="in" id="q" type="search" placeholder="ابحث بالصنف أو اسم العميل أو رقم تليفونه">
     <div class="tabs" role="tablist" id="tabs">
@@ -189,6 +190,13 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
     <div class="seg" id="dflt" style="grid-template-columns:repeat(3,1fr);margin-top:10px"><button data-f="all">الكل</button><button data-f="todo">لسه ما اتبعتش</button><button data-f="nophone">بدون رقم</button></div>
   </div>
   <div class="lst" id="dlist"></div>
+</div>
+
+<div id="vfc" class="dbt hide">
+  <div class="ordh"><button class="a" id="vback">← رجوع</button><b>تحويلات فودافون كاش</b><span></span></div>
+  <div class="dtop"><div class="sum" id="vsum"></div>
+    <div class="row2"><input class="in" id="vq" type="search" placeholder="ابحث بالاسم أو الرقم أو المبلغ" style="flex:1;min-width:180px"></div></div>
+  <div class="lst" id="vlist"></div>
 </div>
 
 <div id="toast" class="hide" role="status"></div>
@@ -664,14 +672,16 @@ function renderOrd(){
   const nm=i=>{const bits=["الكمية "+esc(i.qty||1)];if(i.price)bits.push("سعر "+i.price);if(kindOf(i)==="customer"&&i.customer)bits.push("العميل: "+esc(i.customer));if(i.note)bits.push(esc(i.note));if((i.unav||[]).length&&!(i.unav||[]).includes(cur))bits.push("مش موجود عند "+esc(i.unav.join("، ")));return `<div class="onm">${i.urgent?"🔥 ":""}${kindOf(i)==="customer"?"👤 ":""}${esc(i.name)}${bits.length?`<small>${bits.join(" • ")}</small>`:""}</div>`};
   let lastAge=null;
   const dayLbl=a=>{const d=new Date(BD(Date.now())-a*864e5+432e5).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"});return (a<=0?"اليوم":a===1?"أمس":a===2?"أول أمس":"أقدم")+" — "+d};
-  let h=ok.map(i=>{const a=bdAge(tmOf(i.ts)||Date.now()),hd=(oday==="all"&&a!==lastAge)?`<div class="sect${a>1?" old":""}">${dayLbl(a)}</div>`:"";lastAge=a;
-    return hd+`<div class="orow" data-id="${i.id}">${nm(i)}<div class="acts"><button class="ob yes" data-o="yes" aria-label="تم الطلب">✔</button><button class="ob no" data-nox="1" aria-label="مش موجود عند الشركة (اضغط مطوّل)">✖</button><button class="ob del" data-del="1" aria-label="حذف الصنف">🗑</button></div></div>`}).join("");
+  let h=ok.map((i,ix)=>{const a=bdAge(tmOf(i.ts)||Date.now()),hd=(oday==="all"&&a!==lastAge)?`<div class="sect${a>1?" old":""}">${dayLbl(a)}</div>`:"";lastAge=a;
+    return hd+`<div class="orow" data-id="${i.id}"><span class="sq">${ix+1}</span>${nm(i)}<div class="qa"><button data-q="1" aria-label="زوّد الكمية">▲</button><button data-q="-1" aria-label="قلّل الكمية">▼</button></div><div class="acts"><button class="ob yes" data-o="yes" aria-label="تم الطلب">✔</button><button class="ob no" data-nox="1" aria-label="مش موجود عند الشركة (اضغط مطوّل)">✖</button><button class="ob del" data-del="1" aria-label="حذف الصنف">🗑</button></div></div>`}).join("");
   if(!ok.length)h+=`<div class="empty">${q?"مفيش صنف بالاسم ده.":"مفيش نواقص متبقية للطلب من "+esc(cur)+" 🎉"}</div>`;
   if(no.length)h+=`<div class="sect">مش موجود عند ${esc(cur)}</div>`+no.map(i=>`<div class="orow off" data-id="${i.id}">${nm(i)}<button class="a" data-o="undono">رجّعه</button></div>`).join("");
   if(done.length)h+=`<div class="sect">اتطلب دلوقتي من الشركة</div>`+done.map(i=>`<div class="orow done" data-id="${i.id}"><div class="onm">${esc(i.name)}<small>اتطلب من ${esc(i.supplier||"")}</small></div><button class="a" data-o="undoyes">تراجع</button></div>`).join("");
   const tot=ok.reduce((a,i)=>a+(+i.price||0)*(+i.qty||1),0),np=ok.filter(i=>!i.price).length;
   if(ok.length&&tot>0)h+=`<div class="sect" style="font-size:1.05em;text-align:center">💰 إجمالي تكلفة الطلبية: <b>${tot.toLocaleString("en-US",{maximumFractionDigits:2})}</b> جنيه${np?`<br><small>(${np} صنف من غير سعر مش محسوبين)</small>`:""}</div>`;
   if(ok.length)h+=`<button class="btn big" data-o="link" style="background:var(--ord)">🔗 إرسال القايمة (${ok.length} صنف) بلينك للشركة</button>`;
+  const dt=done.reduce((a,i)=>a+(+i.price||0)*(+i.qty||1),0),dn=done.filter(i=>!i.price).length;
+  if(done.length&&dt>0)h+=`<div class="sect" style="font-size:1.05em;text-align:center">💰 إجمالي تكلفة اللي اتطلب: <b>${dt.toLocaleString("en-US",{maximumFractionDigits:2})}</b> جنيه${dn?`<br><small>(${dn} صنف من غير سعر مش محسوبين)</small>`:""}</div>`;
   if(done.length)h+=`<button class="btn big" data-o="send">📤 إرسال الطلب (${done.length} صنف) على واتساب</button>`;
   $("#olist").innerHTML=h;
   $("#ocount").textContent=`باقي ${ok.length}`;
@@ -760,8 +770,9 @@ function sendLink(){
     const tok=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2)).replace(/-/g,"");
     const its=list.map(i=>({id:i.id,name:i.name,qty:+i.qty||1,urgent:!!i.urgent,s:""}));
     const wa=window.open("about:blank","_blank");
-    try{await Promise.race([setDoc(doc(db,"orders",tok),{supplier:cur,by:me.name,ts:serverTimestamp(),items:its,ap:{}}),new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),8000))])}
-    catch(e){if(wa)wa.close();wfail(e);return}
+    $("#sg").disabled=true;$("#sg").textContent="⏳ جاري إنشاء اللينك... استنى لحد 1 دقيقة";
+    try{await Promise.race([setDoc(doc(db,"orders",tok),{supplier:cur,by:me.name,ts:serverTimestamp(),items:its,ap:{}}),new Promise((_,r)=>setTimeout(()=>r({code:"timeout"}),60000))])}
+    catch(e){if(wa)wa.close();$("#sg").disabled=false;$("#sg").textContent="إنشاء اللينك وفتح واتساب";wfail(e);return}
     const url=location.origin+location.pathname.replace(/[^\/]*$/,"")+"s.html?o="+tok;
     const msg=`السادة شركة ${cur}\nطلبية صيدلية أحمد نبيه (${its.length} صنف).\nمن فضلكم افتحوا اللينك وعلّموا على كل صنف موجود أو غير موجود:\n${url}`;
     const u="https://wa.me/"+(p?waNum(p):"")+"?text="+encodeURIComponent(msg);
@@ -1014,6 +1025,45 @@ $("#olist").addEventListener("click",e=>{
   $("#dxn").onclick=close;
   $("#dxy").onclick=async()=>{try{await deleteDoc(doc(db,"items",id));close();say("اتحذف «"+it.name+"»")}catch(err){wfail(err)}};
 });
+$("#olist").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-q]");if(!b)return;
+  const id=b.closest(".orow").dataset.id,it=items.find(x=>x.id===id);if(!it)return;
+  const n=Math.max(1,(+it.qty||1)+(+b.dataset.q));if(n===(+it.qty||1))return;
+  it.qty=n;renderOrd();
+  updateDoc(doc(db,"items",id),{qty:n}).catch(wfail);
+});
+
+/* ===== تحويلات فودافون كاش (الرسائل بتيجي من موبايل صاحب الصيدلية) ===== */
+let vfDocs=[],vfUn=null;
+function vfParse(raw){
+  const t=a2e(String(raw||""));
+  const am=t.match(/استلام\s*مبلغ\s*([\d,]+(?:\.\d+)?)/);if(!am)return null;
+  const ph=t.match(/من\s*رقم\s*(\d{10,12})/),nmm=t.match(/بإسم\s*([\s\S]*?)\s*على\s*رقم/);
+  const bl=t.match(/رصيدك\s*الحالي:?\s*([\d,]+(?:\.\d+)?)/),tx=t.match(/رقم\s*العملية:?\s*(\d+)/);
+  const dt=t.match(/(\d{1,2}):(\d{2})\s+(\d{2})-(\d{2})-(\d{2})/);
+  let ms=0,lbl="";
+  if(dt){ms=new Date(2000+ +dt[3],+dt[4]-1,+dt[5],+dt[1],+dt[2]).getTime()}
+  return {amt:parseFloat(am[1].replace(/,/g,"")),phone:ph?ph[1]:"",name:nmm?nmm[1].replace(/\s+/g," ").trim():"",bal:bl?bl[1]:"",tx:tx?tx[1]:"",ms};
+}
+function renderVf(){
+  const q=a2e($("#vq").value||"").trim().toLowerCase();
+  const seen=new Set(),rows=[];
+  for(const d of vfDocs){const r=vfParse(d.raw);if(!r)continue;const key=r.tx||d.id;if(seen.has(key))continue;seen.add(key);rows.push(r)}
+  rows.sort((a,b)=>b.ms-a.ms);
+  const td=BD(Date.now()),today=rows.filter(r=>r.ms&&BD(r.ms)===td);
+  $("#vsum").innerHTML=`<span>اليوم: <b>${today.length}</b> تحويل</span><span>إجمالي اليوم: <b>${money(today.reduce((a,r)=>a+r.amt,0))}</b> جنيه</span>`;
+  const f=rows.filter(r=>!q||(r.name+" "+r.phone+" "+r.amt).toLowerCase().includes(q)).slice(0,150);
+  const lb=r=>{if(!r.ms)return"";const a=bdAge(r.ms),h=new Date(r.ms).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"});return (a===0?"اليوم":a===1?"أمس":new Date(r.ms).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"}))+" • "+h};
+  $("#vlist").innerHTML=f.map(r=>`<div class="orow" style="align-items:flex-start"><div class="onm"><b style="font-size:20px;color:var(--ok)">${money(r.amt)} جنيه</b><small>${esc(r.name||"")}${r.phone?" • "+esc(r.phone):""}<br>${lb(r)}${r.tx?" • عملية "+esc(r.tx):""}</small></div></div>`).join("")||'<div class="empty">مفيش تحويلات ظاهرة لسه.</div>';
+}
+function showVf(){
+  $("#vfc").classList.remove("hide");
+  if(!vfUn)vfUn=onSnapshot(collection(db,"vfcash"),snap=>{vfDocs=snap.docs.map(d=>({id:d.id,...d.data()}));if(!$("#vfc").classList.contains("hide"))renderVf()},err=>{$("#vlist").innerHTML='<div class="empty">مش قادر أقرا التحويلات: '+esc(err.code||err)+'</div>'});
+  renderVf();
+}
+$("#vfmode").onclick=showVf;
+$("#vback").onclick=()=>$("#vfc").classList.add("hide");
+$("#vq").oninput=renderVf;
 </script>
 </body>
 </html>
