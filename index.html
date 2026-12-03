@@ -1046,8 +1046,8 @@ $("#olist").addEventListener("click",e=>{
 let vfDocs=[],vfUn=null;
 function vfParse(raw){
   const t=a2e(String(raw||"")).replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\u00a0/g," ");
-  const am=t.match(/استلام\s*مبلغ\s*([\d,]+(?:\.\d+)?)/);if(!am)return null;
-  const ph=t.match(/من\s*رقم\s*(\d{10,12})/),nmm=t.match(/بإسم\s*([\s\S]*?)\s*على\s*رقم/);
+  const am=t.match(/(?:استلام|استلمت)\s*مبلغ\s*([\d,]+(?:\.\d+)?)/);if(!am)return null;
+  const ph=t.match(/(?:من\s*رقم|برقم)\s*(\d{10,12})/),nmm=t.match(/بإسم\s*([\s\S]*?)\s*على\s*رقم/)||t.match(/كاش\s*من\s*([^\d،,]+?)\s*[،,]/);
   const bl=t.match(/رصيدك\s*الحالي:?\s*([\d,]+(?:\.\d+)?)/),tx=t.match(/رقم\s*العملية:?\s*(\d+)/);
   const dt=t.match(/(\d{1,2}):(\d{2})\s+(\d{2})-(\d{2})-(\d{2})/);
   let ms=0,lbl="";
