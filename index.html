@@ -1045,7 +1045,7 @@ $("#olist").addEventListener("click",e=>{
 /* ===== تحويلات فودافون كاش (الرسائل بتيجي من موبايل صاحب الصيدلية) ===== */
 let vfDocs=[],vfUn=null;
 function vfParse(raw){
-  const t=a2e(String(raw||""));
+  const t=a2e(String(raw||"")).replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\u00a0/g," ");
   const am=t.match(/استلام\s*مبلغ\s*([\d,]+(?:\.\d+)?)/);if(!am)return null;
   const ph=t.match(/من\s*رقم\s*(\d{10,12})/),nmm=t.match(/بإسم\s*([\s\S]*?)\s*على\s*رقم/);
   const bl=t.match(/رصيدك\s*الحالي:?\s*([\d,]+(?:\.\d+)?)/),tx=t.match(/رقم\s*العملية:?\s*(\d+)/);
@@ -1057,13 +1057,13 @@ function vfParse(raw){
 function renderVf(){
   const q=a2e($("#vq").value||"").trim().toLowerCase();
   const seen=new Set(),rows=[];
-  for(const d of vfDocs){const r=vfParse(d.raw);if(!r)continue;const key=r.tx||d.id;if(seen.has(key))continue;seen.add(key);rows.push(r)}
+  for(const d of vfDocs){const r=vfParse(d.raw);if(!r)continue;r.src=String(d.src||"").trim();const key=r.tx||d.id;if(seen.has(key))continue;seen.add(key);rows.push(r)}
   rows.sort((a,b)=>b.ms-a.ms);
   const td=BD(Date.now()),today=rows.filter(r=>r.ms&&BD(r.ms)===td);
   $("#vsum").innerHTML=`<span>اليوم: <b>${today.length}</b> تحويل</span><span>إجمالي اليوم: <b>${money(today.reduce((a,r)=>a+r.amt,0))}</b> جنيه</span>`;
   const f=rows.filter(r=>!q||(r.name+" "+r.phone+" "+r.amt).toLowerCase().includes(q)).slice(0,150);
   const lb=r=>{if(!r.ms)return"";const a=bdAge(r.ms),h=new Date(r.ms).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"});return (a===0?"اليوم":a===1?"أمس":new Date(r.ms).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"}))+" • "+h};
-  $("#vlist").innerHTML=f.map(r=>`<div class="orow" style="align-items:flex-start"><div class="onm"><b style="font-size:20px;color:var(--ok)">${money(r.amt)} جنيه</b><small>${esc(r.name||"")}${r.phone?" • "+esc(r.phone):""}<br>${lb(r)}${r.tx?" • عملية "+esc(r.tx):""}</small></div></div>`).join("")||'<div class="empty">مفيش تحويلات ظاهرة لسه.</div>';
+  $("#vlist").innerHTML=f.map(r=>`<div class="orow" style="align-items:flex-start${r.src&&!/vf/i.test(r.src)?";border-color:var(--bad);background:#fdecec":""}"><div class="onm">${r.src&&!/vf/i.test(r.src)?`<div style="color:var(--bad);font-weight:700">⚠️ تحذير: الرسالة دي مش من فودافون كاش (المرسل: ${esc(r.src)}) — ممكن تكون مزيفة</div>`:""}<b style="font-size:20px;color:var(--ok)">${money(r.amt)} جنيه</b><small>${esc(r.name||"")}${r.phone?" • "+esc(r.phone):""}<br>${lb(r)}${r.tx?" • عملية "+esc(r.tx):""}</small></div></div>`).join("")||'<div class="empty">مفيش تحويلات ظاهرة لسه.</div>';
 }
 function showVf(){
   $("#vfc").classList.remove("hide");
