@@ -196,7 +196,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
 <div id="vfc" class="dbt hide">
   <div class="ordh"><button class="a" id="vback">← رجوع</button><b>تحويلات فودافون كاش</b><span></span></div>
   <div class="dtop"><div class="chips" id="vdays" style="padding:0 0 8px"></div><div class="sum" id="vsum"></div>
-    <div class="row2" id="vlkrow"><button class="btn" id="vlk" style="flex:1">🔓 عرض كل التحويلات (للمالك والمشرف)</button></div>
+    <div class="row2" id="vlkrow"><button class="btn" id="vlk" style="flex:1">🔓 عرض كل التحويلات</button></div>
     <div class="row2" id="vqrow"><input class="in" id="vq" type="search" placeholder="ابحث بالاسم أو الرقم أو المبلغ" style="flex:1;min-width:180px"></div></div>
   <div class="lst" id="vlist"></div>
 </div>
@@ -1066,7 +1066,7 @@ function renderVf(){
   $("#vdays").style.display=vfFull?"":"none";$("#vsum").style.display=vfFull?"":"none";$("#vqrow").style.display=vfFull?"":"none";$("#vlkrow").style.display=vfFull?"none":"";
   if(!vfFull){
     const lb2=r=>{if(!r.ms)return"";const a=bdAge(r.ms),h=new Date(r.ms).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"});return (a===0?"اليوم":a===1?"أمس":new Date(r.ms).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"}))+" • "+h};
-    $("#vlist").innerHTML=rows.slice(0,5).map(r=>`<div class="orow" style="align-items:flex-start"><div class="onm"><b style="font-size:20px;color:var(--ok)">${money(r.amt)} جنيه</b><small>${esc(r.name||"")}${r.phone?" • "+esc(r.phone):""}<br>${lb2(r)}</small></div></div>`).join("")||'<div class="empty">مفيش تحويلات ظاهرة لسه.</div>';
+    const tdy=BD(Date.now());$("#vlist").innerHTML=rows.filter(r=>r.ms&&BD(r.ms)===tdy).slice(0,5).map(r=>`<div class="orow" style="align-items:flex-start"><div class="onm"><b style="font-size:20px;color:var(--ok)">${money(r.amt)} جنيه</b><small>${esc(r.name||"")}${r.phone?" • "+esc(r.phone):""}<br>${lb2(r)}</small></div></div>`).join("")||'<div class="empty">مفيش تحويلات النهارده لسه.</div>';
     return;
   }
   const td=BD(Date.now());
