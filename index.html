@@ -130,7 +130,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
 .dc .bt{display:flex;flex-direction:column;gap:6px}
 .wa{background:#1fa855;color:#fff;border-radius:12px;padding:12px 14px;font-weight:700;text-decoration:none;white-space:nowrap;border:0;font-size:15px}
 </style>
-<style id="qacss">.qa{display:flex;flex-direction:column;gap:2px;margin-inline:6px}.qa button{border:1px solid #0003;background:#fff;border-radius:6px;font-size:11px;line-height:1;padding:5px 9px;cursor:pointer}.qa button:active{background:#ddd}</style><style>.sq{font-size:10px;color:#888;min-width:18px;text-align:center;flex:none}</style></head>
+<style id="qncss">.qn{width:56px;flex:none;text-align:center;font-size:17px;font-weight:700;padding:8px 4px;border:2px solid #0003;border-radius:10px;background:#fff;margin-inline:6px}.qn:focus{border-color:var(--ok,#0a7);outline:none}</style><style id="qacss">.qa{display:flex;flex-direction:column;gap:2px;margin-inline:6px}.qa button{border:1px solid #0003;background:#fff;border-radius:6px;font-size:11px;line-height:1;padding:5px 9px;cursor:pointer}.qa button:active{background:#ddd}</style><style>.sq{font-size:10px;color:#888;min-width:18px;text-align:center;flex:none}</style></head>
 <body>
 
 <section id="login" class="hide">
@@ -197,6 +197,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
   <div class="ordh"><button class="a" id="vback">← رجوع</button><b>تحويلات فودافون كاش</b><span></span></div>
   <div class="dtop"><div class="chips" id="vdays" style="padding:0 0 8px"></div><div class="sum" id="vsum"></div>
     <div class="row2" id="vlkrow"><button class="btn" id="vlk" style="flex:1">🔓 عرض كل التحويلات</button></div>
+    <div class="row2" id="vaddrow"><button class="a" id="vadd" style="flex:1">➕ لصق رسائل ناقصة</button></div>
     <div class="row2" id="vqrow"><input class="in" id="vq" type="search" placeholder="ابحث بالاسم أو الرقم أو المبلغ" style="flex:1;min-width:180px"></div></div>
   <div class="lst" id="vlist"></div>
 </div>
@@ -682,7 +683,7 @@ function renderOrd(){
   let lastAge=null;
   const dayLbl=a=>{const d=new Date(BD(Date.now())-a*864e5+432e5).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"});return (a<=0?"اليوم":a===1?"أمس":a===2?"أول أمس":"أقدم")+" — "+d};
   let h=ok.map((i,ix)=>{const a=bdAge(tmOf(i.ts)||Date.now()),hd=(oday==="all"&&a!==lastAge)?`<div class="sect${a>1?" old":""}">${dayLbl(a)}</div>`:"";lastAge=a;
-    return hd+`<div class="orow" data-id="${i.id}"><span class="sq">${ix+1}</span>${nm(i)}<div class="qa"><button data-q="1" aria-label="زوّد الكمية">▲</button><button data-q="-1" aria-label="قلّل الكمية">▼</button></div><div class="acts"><button class="ob yes" data-o="yes" aria-label="تم الطلب">✔</button><button class="ob no" data-nox="1" aria-label="مش موجود عند الشركة (اضغط مطوّل)">✖</button><button class="ob del" data-del="1" aria-label="حذف الصنف">🗑</button></div></div>`}).join("");
+    return hd+`<div class="orow" data-id="${i.id}"><span class="sq">${ix+1}</span>${nm(i)}<input class="qn" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" data-qn="1" value="${+i.qty||1}" aria-label="الكمية"><div class="acts"><button class="ob yes" data-o="yes" aria-label="تم الطلب">✔</button><button class="ob no" data-nox="1" aria-label="مش موجود عند الشركة (اضغط مطوّل)">✖</button><button class="ob del" data-del="1" aria-label="حذف الصنف">🗑</button></div></div>`}).join("");
   if(!ok.length)h+=`<div class="empty">${q?"مفيش صنف بالاسم ده.":"مفيش نواقص متبقية للطلب من "+esc(cur)+" 🎉"}</div>`;
   if(no.length)h+=`<div class="sect">مش موجود عند ${esc(cur)}</div>`+no.map(i=>`<div class="orow off" data-id="${i.id}">${nm(i)}<button class="a" data-o="undono">رجّعه</button></div>`).join("");
   if(done.length)h+=`<div class="sect">اتطلب دلوقتي من الشركة</div>`+done.map(i=>`<div class="orow done" data-id="${i.id}"><div class="onm">${esc(i.name)}<small>اتطلب من ${esc(i.supplier||"")}</small></div><button class="a" data-o="undoyes">تراجع</button></div>`).join("");
@@ -1035,6 +1036,17 @@ $("#olist").addEventListener("click",e=>{
   $("#dxn").onclick=close;
   $("#dxy").onclick=async()=>{try{await deleteDoc(doc(db,"items",id));close();say("اتحذف «"+it.name+"»")}catch(err){wfail(err)}};
 });
+$("#olist").addEventListener("focusin",e=>{if(e.target.matches("input[data-qn]"))setTimeout(()=>e.target.select(),0)});
+$("#olist").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input[data-qn]")){e.preventDefault();e.target.blur()}});
+$("#olist").addEventListener("change",e=>{
+  const inp=e.target.closest("input[data-qn]");if(!inp)return;
+  const id=inp.closest(".orow").dataset.id,it=items.find(x=>x.id===id);if(!it)return;
+  const n=parseInt(a2e(inp.value).replace(/[^\d]/g,""),10);
+  if(!n||n<1){inp.value=+it.qty||1;return}
+  if(n===(+it.qty||1))return;
+  it.qty=n;renderOrd();
+  updateDoc(doc(db,"items",id),{qty:n}).catch(wfail);
+});
 $("#olist").addEventListener("click",e=>{
   const b=e.target.closest("button[data-q]");if(!b)return;
   const id=b.closest(".orow").dataset.id,it=items.find(x=>x.id===id);if(!it)return;
@@ -1048,7 +1060,7 @@ let vfDocs=[],vfUn=null;
 function vfParse(raw){
   const t=a2e(String(raw||"")).replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,"").replace(/\u00a0/g," ");
   const am=t.match(/(?:استلام|استلمت)\s*مبلغ\s*([\d,]+(?:\.\d+)?)/);if(!am)return null;
-  const ph=t.match(/(?:من\s*رقم|برقم)\s*(\d{10,12})/),nmm=t.match(/بإسم\s*([\s\S]*?)\s*على\s*رقم/)||t.match(/كاش\s*من\s*([^\d،,]+?)\s*[،,]/);
+  const ph=t.match(/(?:من\s*رقم|برقم|جنيه\s*من)\s*(\d{10,12})/),nmm=t.match(/بإسم\s*([\s\S]*?)\s*على\s*رقم/)||t.match(/كاش\s*من\s*([^\d،,]+?)\s*[،,]/);
   const bl=t.match(/رصيدك\s*الحالي:?\s*([\d,]+(?:\.\d+)?)/),tx=t.match(/رقم\s*العملية:?\s*(\d+)/);
   const dt=t.match(/(\d{1,2}):(\d{2})\s+(\d{2})-(\d{2})-(\d{2})/);
   let ms=0,lbl="";
@@ -1063,7 +1075,7 @@ function renderVf(){
   const seen=new Set(),rows=[];
   for(const d of vfDocs){const r=vfParse(d.raw);if(!r)continue;r.src=String(d.src||"").trim();const key=r.tx||d.id;if(seen.has(key))continue;seen.add(key);rows.push(r)}
   rows.sort((a,b)=>b.ms-a.ms);
-  $("#vdays").style.display=vfFull?"":"none";$("#vsum").style.display=vfFull?"":"none";$("#vqrow").style.display=vfFull?"":"none";$("#vlkrow").style.display=vfFull?"none":"";
+  $("#vdays").style.display=vfFull?"":"none";$("#vsum").style.display=vfFull?"":"none";$("#vqrow").style.display=vfFull?"":"none";$("#vlkrow").style.display=vfFull?"none":"";$("#vaddrow").style.display=vfFull?"":"none";
   if(!vfFull){
     const lb2=r=>{if(!r.ms)return"";const a=bdAge(r.ms),h=new Date(r.ms).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"});return (a===0?"اليوم":a===1?"أمس":new Date(r.ms).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"}))+" • "+h};
     const tdy=BD(Date.now());$("#vlist").innerHTML=rows.filter(r=>r.ms&&BD(r.ms)===tdy).slice(0,5).map(r=>`<div class="orow" style="align-items:flex-start"><div class="onm"><b style="font-size:20px;color:var(--ok)">${money(r.amt)} جنيه</b><small>${esc(r.name||"")}${r.phone?" • "+esc(r.phone):""}<br>${lb2(r)}</small></div></div>`).join("")||'<div class="empty">مفيش تحويلات النهارده لسه.</div>';
@@ -1092,6 +1104,25 @@ function showVf(){
 }
 $("#vfmode").onclick=showVf;
 $("#vback").onclick=()=>{$("#vfc").classList.add("hide");vfFull=false};
+$("#vadd").onclick=()=>{
+  open(`<h2>لصق رسائل فودافون كاش</h2><p class="meta">انسخ رسائل VF-Cash من الموبايل والصقها هنا (رسالة أو أكتر مرة واحدة). اللي اتسجل قبل كده بيتجاهله البرنامج.</p><textarea class="in" id="vta" rows="8" dir="rtl" placeholder="الصق الرسائل هنا"></textarea><button class="btn" id="vtok">قراءة وتسجيل</button><button class="a" id="vtx">إلغاء</button>`);
+  $("#vtx").onclick=close;
+  $("#vtok").onclick=async()=>{
+    const parts=String($("#vta").value||"").split(/(?=تم\s*استلام\s*مبلغ)/).map(x=>x.trim()).filter(Boolean);
+    const have=[];for(const d of vfDocs){const r=vfParse(d.raw);if(r)have.push(r)}
+    let add=0,dup=0,bad=0;const batch=[];
+    for(const raw of parts){
+      const r=vfParse(raw);if(!r){bad++;continue}
+      const same=have.some(h=>(r.tx&&h.tx===r.tx)||(h.amt===r.amt&&h.phone&&h.phone===r.phone&&h.ms&&r.ms&&Math.abs(h.ms-r.ms)<5*60000));
+      if(same){dup++;continue}
+      have.push(r);batch.push(raw);
+    }
+    $("#vtok").disabled=true;$("#vtok").textContent="⏳ جاري التسجيل...";
+    try{for(const raw of batch){await addDoc(collection(db,"vfcash"),{raw,manual:true});add++}}
+    catch(e){$("#vtok").disabled=false;$("#vtok").textContent="قراءة وتسجيل";wfail(e);return}
+    close();say(`اتسجل ${add} تحويل${dup?"، "+dup+" متكرر اتجاهل":""}${bad?"، "+bad+" مش مفهومة":""}.`);
+  };
+};
 $("#vlk").onclick=async()=>{
   let h="";
   try{const sn=await getDoc(doc(db,"settings","vfpin"));if(sn.exists())h=sn.data().h||""}catch(e){wfail(e);return}
