@@ -196,7 +196,8 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
 <div id="vfc" class="dbt hide">
   <div class="ordh"><button class="a" id="vback">← رجوع</button><b>تحويلات فودافون كاش</b><span></span></div>
   <div class="dtop"><div class="chips" id="vdays" style="padding:0 0 8px"></div><div class="sum" id="vsum"></div>
-    <div class="row2"><input class="in" id="vq" type="search" placeholder="ابحث بالاسم أو الرقم أو المبلغ" style="flex:1;min-width:180px"></div></div>
+    <div class="row2" id="vlkrow"><button class="btn" id="vlk" style="flex:1">🔓 عرض كل التحويلات (للمالك والمشرف)</button></div>
+    <div class="row2" id="vqrow"><input class="in" id="vq" type="search" placeholder="ابحث بالاسم أو الرقم أو المبلغ" style="flex:1;min-width:180px"></div></div>
   <div class="lst" id="vlist"></div>
 </div>
 
@@ -1055,13 +1056,19 @@ function vfParse(raw){
   if(!ms){const ts=t.match(/@@\s*(\d{10,13})/);if(ts){let v=+ts[1];if(ts[1].length<=10)v*=1000;if(v>1.5e12&&v<4e12)ms=v}}
   return {amt:parseFloat(am[1].replace(/,/g,"")),phone:ph?ph[1]:"",name:nmm?nmm[1].replace(/\s+/g," ").trim():"",bal:bl?bl[1]:"",tx:tx?tx[1]:"",ms};
 }
-let vfDay=String("");vfDay="";
+let vfDay="",vfFull=false;
 function renderVf(){
   if(vfDay==="")vfDay=String(BD(Date.now()));
   const q=a2e($("#vq").value||"").trim().toLowerCase();
   const seen=new Set(),rows=[];
   for(const d of vfDocs){const r=vfParse(d.raw);if(!r)continue;r.src=String(d.src||"").trim();const key=r.tx||d.id;if(seen.has(key))continue;seen.add(key);rows.push(r)}
   rows.sort((a,b)=>b.ms-a.ms);
+  $("#vdays").style.display=vfFull?"":"none";$("#vsum").style.display=vfFull?"":"none";$("#vqrow").style.display=vfFull?"":"none";$("#vlkrow").style.display=vfFull?"none":"";
+  if(!vfFull){
+    const lb2=r=>{if(!r.ms)return"";const a=bdAge(r.ms),h=new Date(r.ms).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"});return (a===0?"اليوم":a===1?"أمس":new Date(r.ms).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"}))+" • "+h};
+    $("#vlist").innerHTML=rows.slice(0,5).map(r=>`<div class="orow" style="align-items:flex-start"><div class="onm"><b style="font-size:20px;color:var(--ok)">${money(r.amt)} جنيه</b><small>${esc(r.name||"")}${r.phone?" • "+esc(r.phone):""}<br>${lb2(r)}</small></div></div>`).join("")||'<div class="empty">مفيش تحويلات ظاهرة لسه.</div>';
+    return;
+  }
   const td=BD(Date.now());
   const dk=r=>r.ms?String(BD(r.ms)):"x";
   const days=[];const dm={};
@@ -1084,7 +1091,21 @@ function showVf(){
   renderVf();
 }
 $("#vfmode").onclick=showVf;
-$("#vback").onclick=()=>$("#vfc").classList.add("hide");
+$("#vback").onclick=()=>{$("#vfc").classList.add("hide");vfFull=false};
+$("#vlk").onclick=async()=>{
+  let h="";
+  try{const sn=await getDoc(doc(db,"settings","vfpin"));if(sn.exists())h=sn.data().h||""}catch(e){wfail(e);return}
+  open(`<h2>${h?"الرقم السري":"اختار رقم سري"}</h2><p class="meta">${h?"اكتب الرقم السري لعرض كل التحويلات.":"الرقم ده للمالك والمشرف بس، وبيتطلب على أي جهاز. اختار 4 أرقام على الأقل."}</p><input class="in" id="vpin" type="password" inputmode="numeric" dir="ltr" placeholder="الرقم السري"><button class="btn" id="vpok">${h?"فتح":"حفظ"}</button><button class="a" id="vpx">إلغاء</button>`);
+  $("#vpx").onclick=close;setTimeout(()=>$("#vpin").focus(),50);
+  $("#vpin").onkeydown=e=>{if(e.key==="Enter")$("#vpok").click()};
+  $("#vpok").onclick=async()=>{
+    const v=$("#vpin").value.trim();
+    if(!h){if(v.length<4){say("الرقم لازم 4 أرقام على الأقل");return}
+      try{await setDoc(doc(db,"settings","vfpin"),{h:await sha(v)})}catch(e){wfail(e);return}
+      vfFull=true;close();renderVf();return}
+    if(await sha(v)===h){vfFull=true;close();renderVf()}else{say("الرقم غلط");$("#vpin").value=""}
+  };
+};
 $("#vq").oninput=renderVf;
 $("#vdays").onclick=e=>{const b=e.target.closest("button[data-d]");if(!b)return;vfDay=b.dataset.d;renderVf()};
 
