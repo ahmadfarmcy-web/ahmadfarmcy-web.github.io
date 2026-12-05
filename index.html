@@ -858,18 +858,50 @@ function importSheet(){
     }catch(err){say("مقدرتش أقرا الملف. افتحه في إكسل وانسخ الأصناف والصقها هنا.")}
   };
   $("#xg").onclick=async()=>{
-    const have=new Set(items.filter(i=>(i.status==="needed"||i.status==="ordered")).map(i=>norm(i.name)));
-    let added=0,skipped=0,first=true;
+    const have=new Set(items.filter(i=>i.status==="needed").map(i=>norm(i.name)));
+    const recent=new Map();
+    for(const i of items){
+      const k=norm(i.name);
+      if(i.status==="ordered"&&!i.archived){recent.set(k,{st:"ordered",it:i})}
+      else if(i.status==="arrived"&&!recent.has(k)){const t=tmOf(i.arrivedAt);if(t&&bdAge(t)<=2)recent.set(k,{st:"arrived",it:i,t})}
+    }
+    const kind=$("#xco")&&$("#xco").checked?"cosmo":"stock";
+    let skipped=0,first=true;const go=[],hold=[],seen=new Set();
     for(let line of $("#xt").value.split(/\r?\n/)){
       line=line.trim();if(!line)continue;
       const c=(line.includes("\t")?line.split("\t"):line.split(/[;,]/)).map(x=>x.trim().replace(/^"|"$/g,""));
       const nm=c[0];if(!nm)continue;
       if(first){first=false;if(/^(الصنف|اسم|الاسم|name|item|م|#)/i.test(nm))continue}
-      if(have.has(norm(nm))){skipped++;continue}
-      have.add(norm(nm));put({name:nm,qty:parseInt(a2e(c[1]||""))||1,kind:$("#xco")&&$("#xco").checked?"cosmo":"stock",...(parseFloat(a2e(c[2]||""))>0?{price:parseFloat(a2e(c[2]))}:{})}).catch(wfail);added++;
+      const k=norm(nm);
+      if(have.has(k)||seen.has(k)){skipped++;continue}
+      seen.add(k);
+      const r={name:nm,qty:parseInt(a2e(c[1]||""))||1,kind,...(parseFloat(a2e(c[2]||""))>0?{price:parseFloat(a2e(c[2]))}:{})};
+      const m=recent.get(k);
+      if(m)hold.push({r,m});else go.push(r);
     }
-    close();
-    say(`اتضاف ${added} صنف${skipped?`، وتخطيت ${skipped} مكرر`:""}`);
+    const finish=(extra)=>{
+      const all=go.concat(extra);
+      all.forEach(r=>put(r).catch(wfail));
+      close();
+      const sk=skipped+(hold.length-extra.length);
+      say(`اتضاف ${all.length} صنف${sk?`، وتخطيت ${sk} (مكرر أو اتطلب/وصل قبل كده)`:""}`);
+    };
+    if(!hold.length)return finish([]);
+    const dl=t=>{const a=bdAge(t);return a===0?"النهارده":a===1?"أمس":a===2?"أول أمس":new Date(t).toLocaleDateString("ar-EG")};
+    const stt=m=>{
+      if(m.st==="ordered"){const t=tmOf(m.it.orderedAt);return `اتطلب${t?" "+dl(t):""}${m.it.supplier?" من "+esc(m.it.supplier):""} • كمية ${+m.it.qty||1}`}
+      return `وصل ${dl(m.t)}${m.it.supplier?" من "+esc(m.it.supplier):""} • كمية ${+m.it.qty||1}`;
+    };
+    open(`<h2>أصناف اتطلبت قبل كده</h2>
+    <p class="meta">${hold.length} صنف في التقرير الجديد اتطلبوا أو وصلوا قريب (غالباً فواتيرهم لسه ما اتسجلتش على جهاز الصيدلية). المعلّم عليهم <b>هيتخطوا</b>. شيل العلامة عن اللي عاوز تسجّله نقص برضو.</p>
+    <div style="display:flex;gap:8px;margin:6px 0"><button class="a" id="hall" style="flex:1">تخطي الكل</button><button class="a" id="hnone" style="flex:1">استيراد الكل</button></div>
+    <div style="max-height:48vh;overflow:auto">${hold.map((h,k)=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #0002"><input type="checkbox" data-h="${k}" checked style="width:22px;height:22px;flex:none;margin-top:3px"><span><b>${esc(h.r.name)}</b><br><span class="meta">في التقرير: ${h.r.qty} • ${stt(h.m)}</span></span></label>`).join("")}</div>
+    <button class="btn" id="hok">تأكيد الاستيراد</button><button class="a" id="hx">إلغاء (ماستوردش حاجة)</button>`);
+    $("#hx").onclick=close;
+    const boxes=()=>[...document.querySelectorAll("input[data-h]")];
+    $("#hall").onclick=()=>boxes().forEach(x=>x.checked=true);
+    $("#hnone").onclick=()=>boxes().forEach(x=>x.checked=false);
+    $("#hok").onclick=()=>finish(boxes().filter(x=>!x.checked).map(x=>hold[+x.dataset.h].r));
   };
 }
 
