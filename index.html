@@ -767,15 +767,31 @@ function sendOrder(){
 /* ===== أرقام الشركات والمشرف (مشتركة) ===== */
 /* ===== لينك تفاعلي للشركة ===== */
 function sendLink(){
-  const list=items.filter(i=>i.status==="needed"&&!(i.unav||[]).includes(cur)&&(okind==="all"||kindOf(i)===okind));
-  if(!list.length){say("مفيش أصناف للإرسال.");return}
-  const phones=()=>{try{return JSON.parse(ls("supPhones")||"{}")}catch(e){return{}}};
+  let ld=oday,lk=okind;
+  const calc=()=>items.filter(i=>i.status==="needed"&&!(i.unav||[]).includes(cur)&&(lk==="all"||kindOf(i)===lk)&&(ld==="all"||bdAge(tmOf(i.ts)||Date.now())===+ld));
+  const DAYS=[["0","اليوم"],["1","أمس"],["2","أول أمس"],["all","كل الأيام"]],KINDS=[["all","الكل"],["customer","👤 عملاء"],["stock","📦 مخزن"],["cosmo","🧴 تجميل"]];
+  if(!calc().length&&!items.some(i=>i.status==="needed"&&!(i.unav||[]).includes(cur))){say("مفيش أصناف للإرسال.");return}
+  const chips=(arr,cur2,att)=>arr.map(([k,t])=>`<button class="chip" ${att}="${k}" aria-pressed="${k===cur2}">${t}</button>`).join("");
   open(`<h2>لينك تفاعلي لـ ${esc(cur)}</h2>
-  <p class="meta">${list.length} صنف. مندوب الشركة هيفتح اللينك ويعلّم على كل صنف «موجود» أو «مش موجود»، والنتيجة بتظهر عندك لحظيًا.</p>
+  <p class="meta">اختار اللي هيتبعت للشركة:</p>
+  <div class="meta" style="margin:4px 0 2px"><b>اليوم</b></div><div id="lkd" style="display:flex;gap:6px;flex-wrap:wrap">${chips(DAYS,ld,"data-ld")}</div>
+  <div class="meta" style="margin:8px 0 2px"><b>النوع</b></div><div id="lkk" style="display:flex;gap:6px;flex-wrap:wrap">${chips(KINDS,lk,"data-lk")}</div>
+  <p class="meta" id="lkn" style="margin:10px 0"></p>
   <input class="in" id="sp2" type="tel" dir="ltr" placeholder="رقم واتساب الشركة (اختياري، بيتحفظ)" value="${esc(getPhone(cur))}">
   <button class="btn" id="sg">إنشاء اللينك وفتح واتساب</button><button class="a" id="sc">إلغاء</button>`);
+  const upd=()=>{
+    const n=calc().length;
+    $("#lkn").innerHTML=n?`هيتبعت <b>${n}</b> صنف. مندوب الشركة هيعلّم على كل صنف «موجود» أو «مش موجود»، والنتيجة بتظهر عندك لحظيًا.`:"مفيش أصناف بالاختيار ده.";
+    $("#sg").disabled=!n;
+    document.querySelectorAll("#lkd button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.ld===ld));
+    document.querySelectorAll("#lkk button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.lk===lk));
+  };
+  $("#lkd").onclick=e=>{const x=e.target.closest("button[data-ld]");if(!x)return;ld=x.dataset.ld;upd()};
+  $("#lkk").onclick=e=>{const x=e.target.closest("button[data-lk]");if(!x)return;lk=x.dataset.lk;upd()};
+  upd();
   $("#sc").onclick=close;
   $("#sg").onclick=async()=>{
+    const list=calc();if(!list.length){say("مفيش أصناف بالاختيار ده.");return}
     const p=$("#sp2").value.trim();if(p)setPhone(cur,p)
     const tok=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2)).replace(/-/g,"");
     const its=list.map(i=>({id:i.id,name:i.name,qty:+i.qty||1,urgent:!!i.urgent,s:""}));
