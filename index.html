@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f6b5c">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cdefs%3E%3Cmask id='m'%3E%3Crect width='48' height='48' fill='%23fff'/%3E%3Ccircle cx='29' cy='24' r='12' fill='%23000'/%3E%3C/mask%3E%3C/defs%3E%3Ccircle cx='24' cy='24' r='24' fill='%23fff'/%3E%3Ccircle cx='23' cy='24' r='15.5' fill='%23d32f2f' mask='url(%23m)'/%3E%3C/svg%3E">
 <title>صيدلية أحمد نبيه - النواقص</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
@@ -185,8 +186,8 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
 <div id="dbt" class="dbt hide">
   <div class="ordh"><button class="a" id="dback">← رجوع</button><b>مطالبة العملاء</b><span id="dwhen"></span></div>
   <div class="dtop">
-    <div class="sum" id="dsum"></div>
-    <div class="row2"><button class="a" id="dimp">📥 رفع تقرير المدينين</button><button class="a" id="dtpl">✏️ نص الرسالة</button><button class="a" id="dreset">↺ تصفير علامات الإرسال</button></div>
+    <div id="dwarn"></div><div class="sum" id="dsum"></div>
+    <div class="row2"><button class="a" id="dimp">📥 رفع تقرير المدينين</button><button class="a" id="dday">📋 حركة اليوم</button><button class="a" id="dtpl">✏️ نص الرسالة</button><button class="a" id="dreset">↺ تصفير علامات الإرسال</button></div>
     <div class="row2"><input class="in" id="dq" type="search" placeholder="ابحث بالاسم أو الرقم" style="flex:1;min-width:180px"><input class="in" id="dmin" type="number" inputmode="decimal" placeholder="أقل مبلغ" style="width:110px"></div>
     <div class="seg" id="dflt" style="grid-template-columns:repeat(3,1fr);margin-top:10px"><button data-f="all">الكل</button><button data-f="todo">لسه ما اتبعتش</button><button data-f="nophone">بدون رقم</button></div>
   </div>
@@ -235,6 +236,13 @@ const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorag
 
 
 let items=[],tab="needed",first=true;
+let shared=null,shImgs=[],shBox=false;try{if(new URLSearchParams(location.search).get("sh")){shBox=true;history.replaceState(null,"",location.pathname)}}catch(e){}
+async function readBox(){try{const c=await caches.open("sharebox");const t=await c.match("/__t"),n=await c.match("/__n");let txt=t?await t.text():"";const cnt=n?+await n.text():0;const out=[];
+ for(let i=0;i<cnt;i++){const r=await c.match("/__i"+i);if(r)out.push(await shrink(await r.blob()))}
+ await caches.delete("sharebox");return{txt:txt.trim(),imgs:out}}catch(e){return{txt:"",imgs:[]}}}
+async function shrink(b){const bm=await createImageBitmap(b);const k=Math.min(1,1100/Math.max(bm.width,bm.height));const cv=document.createElement("canvas");cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext("2d").drawImage(bm,0,0,cv.width,cv.height);return cv.toDataURL("image/jpeg",.6)}
+try{const q=new URLSearchParams(location.search),t=[q.get("title"),q.get("text"),q.get("url")].filter(Boolean).join("\n").trim();if(t){shared=t;history.replaceState(null,"",location.pathname)}}catch(e){}
+try{if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
 const me={name:ls("name")||"",shift:ls("shift")||"صباحي"};
 let app,auth,db,unsub=null,started=false;
 try{
@@ -249,6 +257,8 @@ $("#lf").onsubmit=async e=>{e.preventDefault();$("#le").textContent="";
   try{await signInWithEmailAndPassword(auth,$("#em").value.trim(),$("#pw").value)}
   catch(err){$("#le").textContent="الإيميل أو كلمة السر غلط، جرّب تاني."}};
 function start(){
+  if(shBox){shBox=false;readBox().then(r=>{if(r.txt)shared=r.txt;shImgs=r.imgs;setTimeout(()=>{const t=shared||"";shared=null;const m=a2e(t).replace(/[\s\-]/g,"").match(/(?:\+?20|0)?1[0-9]{9}/);let ph=m?m[0].replace(/^\+?20/,"0"):"";if(ph&&ph[0]!=="0")ph="0"+ph;openAdd({kind:"customer",note:t.replace(/\s+/g," ").slice(0,200),phone:ph})},500)})}
+  if(shared){const t=shared;shared=null;setTimeout(()=>{const m=a2e(t).replace(/[\s\-]/g,"").match(/(?:\+?20|0)?1[0-9]{9}/);let ph=m?m[0].replace(/^\+?20/,"0"):"";if(ph&&ph[0]!=="0")ph="0"+ph;openAdd({kind:"customer",note:t.replace(/\s+/g," ").slice(0,200),phone:ph})},700)}
   paintWho();onSnapshot(doc(db,"settings","main"),sn=>{if(sn.exists())cfg={...cfg,...sn.data()}},()=>{});setTimeout(()=>{if(!ordUnsub)watchOrders()},1500);loadCat();
   unsub=onSnapshot(query(collection(db,"items"),orderBy("ts","desc")),snap=>{
     items=snap.docs.map(d=>({id:d.id,...d.data()}));
@@ -365,7 +375,7 @@ function render(){renderOrd();
 const tel=String(i.phone||"").replace(/[^\d+]/g,"");
     const txt=i.notfound?`أهلاً ${i.customer||""}، للأسف الصنف «${i.name}» غير متوفر حاليًا عند الموردين، وهنبلغ حضرتك لو توفّر. صيدلية أحمد نبيه.`:i.status==="arrived"?`أهلاً ${i.customer||""}، الصنف «${i.name}» وصل صيدلية أحمد نبيه. تشرفنا بزيارتك.`:`أهلاً ${i.customer||""}، بخصوص «${i.name}»: بنوفره لحضرتك وهنبلغك أول ما يوصل. صيدلية أحمد نبيه.`;
     const contact=tel?`<a class="a" href="tel:${tel}">📞 اتصال</a><a class="a" href="sms:${tel}?body=${encodeURIComponent(txt)}">✉️ رسالة</a><a class="a" target="_blank" rel="noopener" href="https://wa.me/${waNum(i.phone)}?text=${encodeURIComponent(txt)}">واتساب</a>`:"";
-    const notif=isC&&stage!=="archive"?`<button class="a" data-a="notif">${i.notified?"إلغاء علامة اتبلّغ":"✔ اتبلّغ العميل"}</button>`:"";
+    const notif=(i.imgId?`<button class="a" data-a="img">🖼 الروشتة</button>`:"")+(isC&&stage!=="archive"?`<button class="a" data-a="notif">${i.notified?"إلغاء علامة اتبلّغ":"✔ اتبلّغ العميل"}</button>`:"");
     const deliver=isC&&stage==="arrived"?`<button class="a g" data-a="deliver">🤝 اتسلّم للعميل</button>`:"";
     const retBtn=stage==="ordered"?`<button class="a d" data-a="ret">📄 في الفاتورة ولم يصل</button>`:stage==="arrived"?`<button class="a d" data-a="ret">↩ مرتجع</button>`:"";
     const retAct=stage==="ret"?`<button class="a" data-a="photo">🧾 ${i.retPhoto?"صورة الفاتورة":"أضف صورة الفاتورة"}</button>`+(i.retState==="done"?`<button class="a" data-a="retdone">✏️ تعديل رقم الإشعار</button>`:`<button class="a g" data-a="retdone">✔ تم عمل مرتجع</button><button class="a" data-a="retnotify">📲 إشعار المورد والمشرف</button><button class="a" data-a="retcancel">إلغاء المرتجع</button>`):"";
@@ -392,6 +402,7 @@ $("#list").onclick=async e=>{
   const f=e.target.closest("button[data-fold]");if(f){showOld[tab]=!showOld[tab];render();return}
   const b=e.target.closest("button[data-a]");if(!b)return;
   const id=b.closest(".item").dataset.id,it=items.find(x=>x.id===id),a=b.dataset.a;
+  if(a==="img"){open('<h2>🖼 الروشتة</h2><div id="imgs" class="meta">جاري التحميل…</div><button class="a" id="cl">إغلاق</button>');$("#cl").onclick=close;try{const sn=await getDoc(doc(db,"imgs",it.imgId));$("#imgs").innerHTML=sn.exists()?sn.data().d.map(d=>`<img src="${d}" style="width:100%;border-radius:8px;margin-bottom:8px">`).join(""):"الصورة اتمسحت"}catch(x){$("#imgs").textContent="تعذر تحميل الصورة"}return}
   if(a==="order")return askOrder(it);
   if(a==="arrivemenu")return askArrive(it);
   if(a==="retnotify")return notifyReturn(it);
@@ -611,8 +622,9 @@ function openAdd(pre={}){
   <div class="row"><input class="in" id="n" placeholder="اسم الصنف" autocomplete="off" value="${esc(pre.name||"")}"><input class="in" id="k" type="number" min="1" value="1" inputmode="numeric"></div>
   <div id="dup"></div>
   <div id="cf" class="${kd==="customer"?"":"hide"}" style="display:grid;gap:10px"><input class="in" id="cu" placeholder="اسم العميل">
-  <input class="in" id="ph" type="tel" placeholder="رقم العميل" dir="ltr"></div>
-  <input class="in" id="nt" placeholder="ملاحظة (اختياري)">
+  <input class="in" id="ph" type="tel" placeholder="رقم العميل" dir="ltr" value="${esc(pre.phone||"")}"></div>
+  <input class="in" id="nt" placeholder="ملاحظة (اختياري)" value="${esc(pre.note||"")}">
+  ${shImgs.length?`<div class="meta">🖼 مرفق ${shImgs.length} صورة (روشتة)</div><div style="display:flex;gap:6px;overflow:auto">${shImgs.map(d=>`<img src="${d}" style="height:70px;border-radius:8px">`).join("")}</div>`:""}
   <label class="meta" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ur" style="width:20px;height:20px"> 🔥 مستعجل</label>
   <button class="btn" id="sv">حفظ</button>
   <button class="a" id="bulk">لصق من إكسل</button>`);
@@ -628,7 +640,9 @@ function openAdd(pre={}){
     const name=$("#n").value.trim();if(!name){$("#n").focus();return}
     const d=items.find(i=>(i.status==="needed"||i.status==="ordered")&&norm(i.name)===norm(name));
     if(d&&!confirm("الصنف ده موجود بالفعل. تضيفه برضو؟"))return;
-    put({name,qty:$("#k").value||1,kind:kd,customer:kd==="customer"?$("#cu").value.trim():"",phone:kd==="customer"?$("#ph").value.trim():"",note:$("#nt").value.trim(),urgent:$("#ur").checked}).catch(wfail);
+    const o={name,qty:$("#k").value||1,kind:kd,customer:kd==="customer"?$("#cu").value.trim():"",phone:kd==="customer"?$("#ph").value.trim():"",note:$("#nt").value.trim(),urgent:$("#ur").checked};
+    if(shImgs.length){const imgs=shImgs;shImgs=[];try{const r=await addDoc(collection(db,"imgs"),{d:imgs,by:me.name,ts:serverTimestamp()});o.imgId=r.id}catch(e){wfail(e)}}
+    put(o).catch(wfail);
     close();
   };
   $("#bulk").onclick=bulk;
@@ -974,6 +988,7 @@ function smsLink(r){
   return "sms:+2"+r.phone+"?&body="+encodeURIComponent(txt);
 }
 function renderDbt(){
+  $("#dwarn").innerHTML=dWarnHtml();
   const q=a2e($("#dq").value||"").trim().toLowerCase(),mn=parseFloat($("#dmin").value)||0.01;
   const all=D.rows.filter(r=>r.amt>=mn);
   const tot=all.reduce((a,r)=>a+r.amt,0),sent=all.filter(r=>D.sent[r.id]).length,nop=all.filter(r=>!r.phone).length;
@@ -984,7 +999,7 @@ function renderDbt(){
   L.sort((a,b)=>b.amt-a.amt);
   document.querySelectorAll("#dflt button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===dFlt));
   $("#dlist").innerHTML=!D.rows.length?`<p class="meta" style="padding:20px 0">لسه ما فيش تقرير. اضغط «📥 رفع تقرير المدينين» واختار ملف الإكسل من فارما فلاي (أعمدة: كود العميل، اسم العميل، قيمة الدين).</p>`:
-   L.map(r=>`<div class="dc ${D.sent[r.id]?"sent":""}"><div class="inf"><div class="nm">${esc(r.name)}</div><div class="ph">${r.phone?esc(r.phone):"مفيش رقم"}</div><div class="am">${money(r.amt)} جنيه</div></div>${r.phone?`<div class="bt"><a class="wa" data-id="${esc(r.id)}" href="${waLink(r)}" target="_blank" rel="noopener">${D.sent[r.id]?"✔ اتبعتت":"📲 واتساب"}</a><a class="sm" data-id="${esc(r.id)}" href="${smsLink(r)}">✉️ SMS</a></div>`:`<button class="a" data-ph="${esc(r.id)}">➕ رقم</button>`}</div>`).join("")||`<p class="meta" style="padding:20px 0">مفيش نتائج.</p>`;
+   L.map(r=>`<div class="dc ${D.sent[r.id]?"sent":""}"><div class="inf"><div class="nm">${esc(r.name)}</div><div class="ph">${r.phone?esc(r.phone):"مفيش رقم"}</div><div class="am">${money(r.amt)} جنيه</div><button class="a" data-pay="${esc(r.id)}" style="margin-top:4px">💵 سداد</button></div>${r.phone?`<div class="bt"><a class="wa" data-id="${esc(r.id)}" href="${waLink(r)}" target="_blank" rel="noopener">${D.sent[r.id]?"✔ اتبعتت":"📲 واتساب"}</a><a class="sm" data-id="${esc(r.id)}" href="${smsLink(r)}">✉️ SMS</a></div>`:`<button class="a" data-ph="${esc(r.id)}">➕ رقم</button>`}</div>`).join("")||`<p class="meta" style="padding:20px 0">مفيش نتائج.</p>`;
 }
 async function importDebts(f){
   if(!window.XLSX)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
@@ -1001,7 +1016,7 @@ async function importDebts(f){
     out.push({id,name:name||"(بدون اسم)",phone:phone||PH[id]||"",amt});
   }
   if(!out.length)throw new Error("no rows");
-  const old=D.rows.length;D={ts:Date.now(),rows:out,sent:{}};dset("dbt",D);renderDbt();
+  const old=D.rows.length;D={ts:Date.now(),rows:out,sent:{},applied:"",log:[]};dset("dbt",D);renderDbt();dPush();
   say(`اتحمّل ${out.length} عميل${old?" (التقرير القديم اتبدّل)":""}`);
 }
 
@@ -1016,12 +1031,84 @@ async function importPhones(f){
   for(const r of rows){const id=a2e(r[0]).trim();if(!/^\d+$/.test(id))continue;const {phone}=splitCust(String(r[1]||""));if(phone&&!m[id]){m[id]=phone;n++}}
   if(!n)throw new Error("no phones");
   PH=m;dset("dbtph",PH);
-  let filled=0;D.rows.forEach(r=>{if(!r.phone&&PH[r.id]){r.phone=PH[r.id];filled++}});dset("dbt",D);renderDbt();
+  let filled=0;D.rows.forEach(r=>{if(!r.phone&&PH[r.id]){r.phone=PH[r.id];filled++}});dset("dbt",D);renderDbt();dPush();
   say(`اتحمّل ${n} رقم${D.rows.length?`، واتربط ${filled} عميل`:""}`);
 }
-let dUnl=false;
+const DAY_TPL="السلام عليكم أستاذ/ة {الاسم}، حركة حضرتك النهاردة {التاريخ} في صيدلية أحمد نبيه: أخدت بضاعة بـ {الإجمالي} جنيه، ودفعت {المدفوع} جنيه{الباقي}. شكرًا لحضرتك 🌷";
+let dDay=null;
+const nkey=n=>norm(cleanN(splitCust(n).name));
+function dayDate(){const d=new Date(Date.now()-2*3600e3);return d.getDate()+"/"+(d.getMonth()+1)+"/"+d.getFullYear()}
+function dayPhone(g){if(g.phone)return g.phone;const k="n:"+g.key;if(PH[k])return PH[k];const r=D.rows.find(x=>x.phone&&nkey(x.name)===g.key);return r?r.phone:""}
+function dMissing(){
+  if(!D.rows.length)return null;
+  const pk=k=>{const a=k.split("-").map(Number);return new Date(a[0],a[1]-1,a[2])};
+  const base=D.applied?pk(D.applied):pk((d=>d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate())(new Date(D.ts-2*3600e3)));
+  const today=pk(dayKey()),diff=Math.round((today-base)/864e5);
+  if(diff<2)return null;
+  const from=new Date(base.getTime()+864e5),last=new Date(base);
+  const f=d=>d.getDate()+"/"+(d.getMonth()+1)+"/"+d.getFullYear();
+  return {n:diff-1,from:f(from),last:f(last),fromDay:from.toLocaleDateString("ar-EG",{weekday:"long"})}}
+const dWarnHtml=()=>{const m=dMissing();return m?`<div class="warn" style="margin:8px 0">⚠️ <b>في ${m.n===1?"يوم":m.n+" أيام"} ماتسجّلوش:</b> آخر حركة اتثبّتت يوم ${m.last}. ارفع تقرير المبيعات الآجلة <b>من يوم ${m.fromDay} ${m.from} الساعة 8 الصبح</b> لحد دلوقتي، وبعدين اضغط «تثبيت». لحد ما تعمل كده الأرصدة ناقصة والرسايل هتبقى غلط.</div>`:""};
+let dIncl=false;const dayKey=()=>{const d=new Date(Date.now()-2*3600e3);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+function dayOld(g){const ph=dayPhone(g);const r=D.rows.find(x=>nkey(x.name)===g.key)||(ph&&D.rows.find(x=>x.phone===ph));if(!r)return null;return Math.max(0,r.amt-((dIncl||D.applied===dayKey())?Math.max(0,g.rem):0))}
+function dayMsg(g){const old=dayOld(g);
+  if(old!=null&&old>0.5){const td=Math.max(0,g.rem);return `السلام عليكم أستاذ/ة ${cleanN(g.name)}، حركة حضرتك النهاردة ${dayDate()} في صيدلية أحمد نبيه: أخدت بضاعة بـ ${money(g.tot)} جنيه، ودفعت ${money(g.paid)} جنيه${td>0.5?"، والباقي من النهاردة "+money(td)+" جنيه":""}. وعلى حضرتك حساب قديم ${money(old)} جنيه، فإجمالي المطلوب ${money(old+td)} جنيه. شكرًا لحضرتك 🌷`}
+  return dayMsgBase(g)}
+function dayMsgBase(g){return DAY_TPL.replace(/\{الاسم\}/g,cleanN(g.name)).replace(/\{التاريخ\}/g,dayDate()).replace(/\{الإجمالي\}/g,money(g.tot)).replace(/\{المدفوع\}/g,money(g.paid)).replace(/\{الباقي\}/g,g.rem>0.5?"، والباقي عليك "+money(g.rem)+" جنيه":"، وماعليكش باقي")}
+async function parseDay(f){
+  if(!window.XLSX)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+  const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
+  const h=rows[0].map(x=>String(x).trim());const ix=re=>h.findIndex(x=>re.test(x));
+  const ni=ix(/اسم/),ti=ix(/المجموع|الاجمالي|الإجمالي/),di=ix(/الخصم/),pi=ix(/المدفوع/),ri=ix(/الباق/);
+  if(ni<0||ti<0||pi<0)throw new Error("cols");
+  const m=new Map(),num=v=>parseFloat(a2e(v).replace(/,/g,""))||0;
+  for(const r of rows.slice(1)){
+    const raw=String(r[ni]||"").trim();if(!raw)continue;
+    const c=splitCust(raw),key=norm(cleanN(c.name));if(!key)continue;
+    const g=m.get(key)||{key,name:c.name,phone:"",tot:0,paid:0,rem:0};
+    if(c.phone)g.phone=c.phone;
+    g.tot+=num(r[ti])+(di>=0?num(r[di]):0);g.paid+=num(r[pi]);g.rem+=ri>=0?num(r[ri]):0;m.set(key,g)}
+  return [...m.values()]}
+function renderDay(){
+  const L=dDay.list,sent=dDay.sent;
+  $("#dayl").innerHTML=L.map((g,i)=>{const ph=dayPhone(g),msg=dayMsg(g),bad=g.tot<=0;
+    return `<div class="dc ${sent[g.key]?"sent":""}"><div class="inf"><div class="nm">${esc(g.name)}</div><div class="ph">${ph?esc(ph):"مفيش رقم"}</div><div class="am">${money(g.tot)} • دفع ${money(g.paid)}${g.rem>0.5?" • باقي "+money(g.rem):""}${bad?" (مرتجع)":""}${(()=>{const o=dayOld(g);return o==null?" • <span style=\"color:var(--mute)\">مش في المدينين</span>":o>0.5?" • قديم "+money(o)+" • إجمالي "+money(o+Math.max(0,g.rem)):""})()}</div></div>${ph?`<div class="bt"><a class="wa" data-k="${esc(g.key)}" href="https://wa.me/2${ph}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${sent[g.key]?"✔ اتبعتت":"📲 واتساب"}</a><a class="sm" data-k="${esc(g.key)}" href="sms:+2${ph}?&body=${encodeURIComponent(msg)}">✉️ SMS</a></div>`:`<button class="a" data-np="${i}">➕ رقم</button>`}</div>`}).join("")||'<p class="meta">مفيش حركة.</p>';
+  $("#dapply").style.display=L.length&&D.applied!==dayKey()?"block":"none";
+  $("#dayh").textContent=(D.applied===dayKey()?"✔ حركة اليوم اتثبّتت في الحساب • ":"")+`${L.length} عميل • ${L.filter(g=>sent[g.key]).length} اتبعتلهم`}
+$("#dday").onclick=()=>{
+  open(`<h2>📋 حركة اليوم</h2><p class="meta">ارفع تقرير «مبيعات أجلة مسدد وغير مسدد» (إكسل) من فارما فلاي.</p><label class="btn" style="text-align:center;position:relative;overflow:hidden;display:block">📂 اختار التقرير<input id="dyf" type="file" accept=".xlsx,.xls" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><label class="meta" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="dinc" style="width:20px;height:20px"> تقرير المدينين اتسحب بعد مبيعات النهاردة (يشمل باقي النهاردة)</label><div id="dyw"></div><div class="meta" id="dolds"></div><div class="meta" id="dayh" style="margin-top:6px"></div><button class="btn" id="dapply" style="display:none;background:var(--ok)">✔ تثبيت حركة اليوم في الحساب</button><div id="dayl" style="max-height:55vh;overflow:auto"></div><button class="a" id="dyx">إغلاق</button>`);
+  $("#dyx").onclick=close;
+  $("#dapply").onclick=()=>{
+    if(!dDay||D.applied===dayKey())return;
+    const adds=dDay.list.filter(g=>g.rem>0.5||g.rem<-0.5);
+    if(!confirm(`تثبّت باقي النهاردة (${adds.length} عميل، إجمالي ${money(adds.reduce((a,g)=>a+g.rem,0))} جنيه) على حسابات العملاء؟ ماينفعش تعملها مرتين في نفس اليوم.`))return;
+    for(const g of adds){const ph=dayPhone(g);let r=D.rows.find(x=>nkey(x.name)===g.key)||(ph&&D.rows.find(x=>x.phone===ph));
+      if(!r){r={id:"n:"+g.key,name:g.name,phone:ph||"",amt:0};D.rows.push(r)}
+      r.amt=Math.max(0,Math.round((r.amt+g.rem)*100)/100);if(!r.phone&&ph)r.phone=ph;
+      (D.log=D.log||[]).push({t:Date.now(),id:r.id,n:r.name,a:g.rem,k:"sale"})}
+    D.applied=dayKey();dset("dbt",D);dPush();renderDay();renderDbt();say("اتثبّتت حركة اليوم")};
+  const go=()=>{if(dDay)renderDay()};go();
+  $("#dyw").innerHTML=dWarnHtml();$("#dinc").checked=dIncl;$("#dinc").onchange=()=>{dIncl=$("#dinc").checked;if(dDay)renderDay()};
+  $("#dolds").textContent=D.rows.length?"الحساب القديم من تقرير المدينين بتاريخ "+new Date(D.ts).toLocaleDateString("ar-EG",{day:"numeric",month:"long"})+" ("+D.rows.length+" عميل)":"⚠️ مفيش تقرير مدينين مرفوع — الرسالة هتبقى من غير الحساب القديم.";
+  $("#dyf").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{dDay={list:(await parseDay(f)).sort((a,b)=>b.tot-a.tot),sent:{}};renderDay()}catch(x){say("مقدرتش أقرا التقرير. لازم فيه أعمدة: اسم العميل، المجموع، المدفوع.")}};
+  $("#dayl").onclick=e=>{
+    const w=e.target.closest("a.wa,a.sm");if(w){dDay.sent[w.dataset.k]=1;setTimeout(renderDay,400);return}
+    const b=e.target.closest("[data-np]");if(!b)return;const g=dDay.list[+b.dataset.np];
+    open(`<h2>إضافة رقم</h2><div class="meta">${esc(g.name)}</div><input class="in" id="dpn" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" style="direction:ltr"><button class="btn" id="dps">حفظ</button><button class="a" id="dpc">إلغاء</button>`);
+    $("#dpc").onclick=()=>$("#dday").onclick();
+    $("#dps").onclick=()=>{const {phone}=splitCust($("#dpn").value);if(!phone){say("الرقم مش صحيح (لازم 11 رقم يبدأ بـ 01)");return}
+      PH["n:"+g.key]=phone;dset("dbtph",PH);setDoc(dRef(),{ph:{["n:"+g.key]:phone}},{merge:true}).catch(()=>{});$("#dday").onclick()};
+  };
+};
+let dUnl=false,dSub=null,dFromRemote=false;
+const dRef=()=>doc(db,"settings","debts");
+const dPush=()=>setDoc(dRef(),{ts:D.ts,rows:D.rows,sent:D.sent,ph:PH,applied:D.applied||"",log:(D.log||[]).slice(-300)}).catch(e=>say("اتحفظ على التليفون ده بس — مقدرتش أرفعه للباقي"));
+function dWatch(){if(dSub)return;dSub=onSnapshot(dRef(),sn=>{
+  if(!sn.exists()){if(D.rows.length)dPush();return}
+  const v=sn.data();PH=v.ph||{};D={ts:v.ts||0,rows:(v.rows||[]).map(r=>({...r,phone:r.phone||PH[r.id]||""})),sent:v.sent||{},applied:v.applied||"",log:v.log||[]};
+  dset("dbt",D);dset("dbtph",PH);if(dUnl)renderDbt()},()=>{dSub=null})}
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("pn:"+t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
-const showDbt=()=>{dUnl=true;$("#dbt").classList.remove("hide");renderDbt()};
+const showDbt=()=>{dUnl=true;dWatch();$("#dbt").classList.remove("hide");renderDbt()};
 $("#dbtmode").onclick=()=>{
   if(dUnl)return showDbt();
   let h="";try{h=localStorage.getItem("dbtpin")||""}catch(e){}
@@ -1055,13 +1142,20 @@ $("#dtpl").onclick=()=>{
 $("#dreset").onclick=()=>{D.sent={};dset("dbt",D);renderDbt();say("اتصفّرت علامات الإرسال")};
 $("#dlist").onclick=e=>{
   const w=e.target.closest("a.wa,a.sm");
-  if(w){D.sent[w.dataset.id]=Date.now();dset("dbt",D);setTimeout(renderDbt,400);return}
+  if(w){D.sent[w.dataset.id]=Date.now();dset("dbt",D);updateDoc(dRef(),{["sent."+w.dataset.id]:D.sent[w.dataset.id]}).catch(()=>{});setTimeout(renderDbt,400);return}
+  const pb=e.target.closest("[data-pay]");
+  if(pb){const r=D.rows.find(x=>x.id===pb.dataset.pay);if(!r)return;
+    open(`<h2>💵 سداد من ${esc(r.name)}</h2><p class="meta">المطلوب دلوقتي ${money(r.amt)} جنيه</p><input class="in" id="dpa" type="number" inputmode="decimal" placeholder="المبلغ اللي دفعه"><button class="btn" id="dpk">تسجيل السداد</button><button class="a" id="dpc2">إلغاء</button>`);
+    $("#dpc2").onclick=close;setTimeout(()=>$("#dpa").focus(),50);
+    $("#dpk").onclick=()=>{const v=parseFloat(a2e($("#dpa").value).replace(/,/g,""));if(!(v>0)){say("اكتب مبلغ صحيح");return}
+      r.amt=Math.max(0,Math.round((r.amt-v)*100)/100);(D.log=D.log||[]).push({t:Date.now(),id:r.id,n:r.name,a:-v,k:"pay"});dset("dbt",D);dPush();close();renderDbt();say("اتسجّل السداد")};
+    return}
   const p=e.target.closest("[data-ph]");
   if(p){const id=p.dataset.ph;
     open(`<h2>إضافة رقم</h2><input class="in" id="dpn" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" style="direction:ltr"><button class="btn" id="dps">حفظ</button><button class="a" id="dpc">إلغاء</button>`);
     $("#dpc").onclick=close;
     $("#dps").onclick=()=>{const {phone}=splitCust($("#dpn").value);if(!phone){say("الرقم مش صحيح (لازم 11 رقم يبدأ بـ 01)");return}
-      const r=D.rows.find(x=>x.id===id);if(r){r.phone=phone;dset("dbt",D)}close();renderDbt()};
+      const r=D.rows.find(x=>x.id===id);if(r){r.phone=phone;PH[id]=phone;dset("dbt",D);dset("dbtph",PH);updateDoc(dRef(),{["ph."+id]:phone}).catch(()=>{})}close();renderDbt()};
   }
 };
 
