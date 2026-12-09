@@ -1016,7 +1016,7 @@ async function importDebts(f){
     out.push({id,name:name||"(بدون اسم)",phone:phone||PH[id]||"",amt});
   }
   if(!out.length)throw new Error("no rows");
-  const old=D.rows.length;D={ts:Date.now(),rows:out,sent:{},applied:"",log:[]};dset("dbt",D);renderDbt();dPush();
+  const old=D.rows.length;const incl=confirm("التقرير ده شامل حركة النهاردة؟\n\nموافق = أيوه، شامل مبيعات النهاردة (مش هتتحسب تاني لما تثبّت حركة اليوم).\nإلغاء = لا، لحد إمبارح أو قبل مبيعات النهاردة.");D={ts:Date.now(),rows:out,sent:{},applied:incl?dayKey():"",log:[]};dset("dbt",D);renderDbt();dPush();
   say(`اتحمّل ${out.length} عميل${old?" (التقرير القديم اتبدّل)":""}`);
 }
 
