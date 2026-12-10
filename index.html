@@ -158,7 +158,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
     <button class="btn big" id="olgmode" style="background:#5b4b9a">📚 سجل الطلبيات</button>
     <button class="btn big" id="vfmode" style="background:#c0392b">💵 تحويلات فودافون كاش</button>
     <button class="btn big" id="attmode" style="background:#2b6c8f">🕘 حضور وانصراف</button>
-    <button class="btn big" id="salmode" style="background:#1f7a4d">📈 مبيعات البائعين</button>
+    <button class="btn big" id="salmode" style="background:#1f7a4d">📊 KPI والمرتبات</button>
     <button class="a hide" id="pend" style="border-color:var(--bad);color:var(--bad);font-weight:700;padding:12px"></button>
     <input class="in" id="q" type="search" placeholder="ابحث بالصنف أو اسم العميل أو رقم تليفونه">
     <div class="tabs" role="tablist" id="tabs">
@@ -245,7 +245,7 @@ async function readBox(){try{const c=await caches.open("sharebox");const t=await
 async function shrink(b){const bm=await createImageBitmap(b);const k=Math.min(1,1100/Math.max(bm.width,bm.height));const cv=document.createElement("canvas");cv.width=Math.round(bm.width*k);cv.height=Math.round(bm.height*k);cv.getContext("2d").drawImage(bm,0,0,cv.width,cv.height);return cv.toDataURL("image/jpeg",.6)}
 try{const q=new URLSearchParams(location.search),t=[q.get("title"),q.get("text"),q.get("url")].filter(Boolean).join("\n").trim();if(t){shared=t;history.replaceState(null,"",location.pathname)}}catch(e){}
 try{if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}
-const me={name:ls("name")||"",shift:ls("shift")||"صباحي"};
+const me={name:ls("name")||"",shift:ls("shift")||"صباحي"};let SUP=ls("role")==="sup";
 let app,auth,db,unsub=null,started=false;
 try{
   app=initializeApp(firebaseConfig);auth=getAuth(app);
@@ -281,7 +281,8 @@ function start(){
 const wfail=e=>{const m=e&&e.code==="permission-denied"?"❌ مفيش صلاحية للحفظ (راجع Rules في Firestore)":"❌ الحفظ فشل: "+((e&&e.code)||e);say(m);$("#dot").classList.add("off")};
 window.addEventListener("unhandledrejection",e=>{const c=e.reason&&e.reason.code;if(c)say("خطأ: "+c)});
 let tt;function say(m){const t=$("#toast");t.textContent=m;t.classList.remove("hide");clearTimeout(tt);tt=setTimeout(()=>t.classList.add("hide"),4500);if(navigator.vibrate)navigator.vibrate(60)}
-const paintWho=()=>$("#who").textContent=`${me.name||"؟"} • ${me.shift}`;
+const SUPIDS=["ordmode","dbtmode","olgmode","vfmode","salmode"];
+const paintWho=()=>{$("#who").textContent=`${me.name||"؟"} • ${me.shift}${SUP?" • 🔐 مشرف":""}`;SUPIDS.forEach(i=>{const b=$("#"+i);if(b)b.classList.toggle("hide",!SUP)})};
 $("#who").onclick=()=>askWho();
 
 function open(html){const s=$("#sheet");s.innerHTML=`<div class="panel">${html}</div>`;s.classList.remove("hide");s.onclick=e=>{if(e.target===s)close()}}
@@ -291,9 +292,11 @@ function askWho(){
   open(`<h2>أنت مين؟</h2>
   <input class="in" id="wn" placeholder="اسمك" value="${esc(me.name)}">
   <div class="seg" id="ws"><button aria-pressed="${me.shift==="صباحي"}" data-s="صباحي">صباحي</button><button aria-pressed="${me.shift==="مسائي"}" data-s="مسائي">مسائي</button></div>
-  <button class="btn" id="wok">حفظ</button><button class="a d" id="wout">تسجيل خروج</button><button class="a" id="wbk">💾 نسخة احتياطية</button><button class="a" id="wrs">♻️ استعادة نسخة</button>`);
+  <button class="btn" id="wok">حفظ</button><button class="a" id="wsup">${SUP?"👤 الرجوع لوضع الموظف":"🔐 دخول المشرف"}</button><button class="a d" id="wout">تسجيل خروج</button><button class="a" id="wbk">💾 نسخة احتياطية</button><button class="a" id="wrs">♻️ استعادة نسخة</button>`);
   let sh=me.shift;
   $("#ws").onclick=e=>{const b=e.target.closest("button");if(!b)return;sh=b.dataset.s;[...$("#ws").children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
+  $("#wsup").onclick=async()=>{if(SUP){SUP=false;ls("role","emp");paintWho();close();say("وضع الموظف");return}
+    if(!(await ownerAuth()))return;SUP=true;ls("role","sup");paintWho();close();say("وضع المشرف")};
   $("#wout").onclick=()=>{close();signOut(auth)};
   $("#wbk").onclick=backupSheet;$("#wrs").onclick=restoreSheet;
   $("#wok").onclick=()=>{const n=$("#wn").value.trim();if(!n){$("#wn").focus();return}me.name=n;me.shift=sh;ls("name",n);ls("shift",sh);paintWho();close()};
@@ -1423,11 +1426,91 @@ function renderSal(){
   <div style="background:var(--brand);color:#fff;border-radius:12px;padding:12px;margin:8px 0"><b>الإجمالي الصافي: ${money(T.net)} جنيه</b><div style="font-size:13.5px;opacity:.9">${T.n} فاتورة بيع (${money(T.sv)}) • ${T.rn} مرتجع (${money(T.rv)})</div></div>
   ${A.map((x,i)=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:#fff"><div style="display:flex;justify-content:space-between;font-weight:700"><span>${i+1}. ${esc(x.name)}</span><span>${money(x.net)} جنيه</span></div><div style="height:6px;background:var(--line);border-radius:4px;margin:6px 0"><div style="height:6px;width:${Math.max(2,Math.round(Math.max(0,x.net)/mx*100))}%;background:var(--brand);border-radius:4px"></div></div><div class="meta">${x.n} فاتورة بيع • ${money(x.sv)} جنيه • متوسط الفاتورة ${money(x.avg)}${x.rn?` • مرتجع ${x.rn} (${money(x.rv)})`:""} • ${T.net>0?Math.round(Math.max(0,x.net)/T.net*100):0}% من الإجمالي</div></div>`).join("")}`;
   const k=$("#salk");if(k)k.onclick=e=>{const b=e.target.closest("button[data-k]");if(!b)return;salKind=b.dataset.k;renderSal()}}
-$("#salmode").onclick=async()=>{
-  if(!await ownerAuth())return;
+const openSales=async(skip)=>{
+  if(!skip&&!await ownerAuth())return;
   open(`<h2>📈 مبيعات البائعين</h2><p class="meta">ارفع تقرير المبيعات التفصيلي بالفواتير (إكسل) من فارما فلاي. فيه عمود «اسم البائع».</p><label class="btn" style="text-align:center;position:relative;overflow:hidden;display:block">📂 اختار التقرير<input id="salf" type="file" accept=".xlsx,.xls" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><div id="salb" style="max-height:60vh;overflow:auto;margin-top:8px"></div><button class="a" id="salx">إغلاق</button>`);
   $("#salx").onclick=close;if(SAL)renderSal();
   $("#salf").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{SAL=await parseSales(f);salKind="all";renderSal()}catch(x){say("مقدرتش أقرا التقرير. لازم فيه أعمدة: اسم البائع، المدفوع، الباقى.")}}};
+
+/* ===== KPI والمرتبات ===== */
+const KDEF={comm:0,lateDed:0,missDed:0,workDays:26,start:"09:00",grace:10};
+let K={cfg:{...KDEF},emp:{},sales:null,att:null,salesNote:"",attNote:""};
+const kNum=v=>parseFloat(a2e(String(v==null?"":v)).replace(/,/g,""))||0;
+const kTmin=v=>{if(v===""||v==null)return null;if(typeof v==="number")return Math.round((v-Math.floor(v))*1440);const s=a2e(String(v)).trim(),m=s.match(/(\d{1,2}):(\d{2})/);if(!m)return null;let h=+m[1];const mm=+m[2];if(/PM|م/.test(s)&&h<12)h+=12;if(/AM|ص/.test(s)&&h===12)h=0;return h*60+mm};
+const kDay=v=>{if(typeof v==="number")return String(Math.floor(v));const s=a2e(String(v||""));let m=s.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/);if(m)return m[1]+"-"+(+m[2])+"-"+(+m[3]);m=s.match(/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/);if(m)return m[3]+"-"+(+m[2])+"-"+(+m[1]);return ""};
+const kStart=()=>{const m=String(K.cfg.start||"09:00").match(/(\d{1,2}):(\d{2})/);return m?+m[1]*60+ +m[2]:540};
+async function parseAtt(f){
+  if(!window.XLSX)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+  const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
+  let hi=rows.findIndex((r,i)=>i<15&&r.some(c=>/اسم|الموظف|Name/i.test(String(c))));if(hi<0)throw new Error("hdr");
+  const h=rows[hi].map(x=>String(x).trim()),ix=re=>h.findIndex(x=>re.test(x));
+  const ni=ix(/اسم|الموظف|Name/i),di=ix(/تاريخ|التاريخ|Date/i);
+  let ii=ix(/دخول|حضور|وقت الحضور|Check.?in|In\b/i),oi=ix(/انصراف|خروج|Check.?out|Out\b/i),ti=ix(/^الوقت|وقت|Time/i);
+  const start=kStart()+(+K.cfg.grace||0),A={};
+  const get=nm=>A[norm(nm)]=A[norm(nm)]||{name:nm,days:new Set(),late:0,miss:0,mins:0};
+  if(ii>=0&&oi>=0&&ii!==oi){
+    for(const r of rows.slice(hi+1)){const nm=String(r[ni]||"").trim();if(!nm)continue;const a=kTmin(r[ii]),b=kTmin(r[oi]);if(a==null&&b==null)continue;
+      const e=get(nm);e.days.add(di>=0?kDay(r[di])||String(e.days.size):String(e.days.size));
+      if(a!=null&&a>start)e.late++;if(b==null||a==null)e.miss++;else e.mins+=b>=a?b-a:b+1440-a}
+  }else{
+    const col=ti>=0?ti:di;if(col<0)throw new Error("time");
+    const G=new Map();
+    for(const r of rows.slice(hi+1)){const nm=String(r[ni]||"").trim();if(!nm)continue;const t=kTmin(r[col]);if(t==null)continue;
+      const d=kDay(r[di>=0?di:col])||"?",k=nm+"|"+d;if(!G.has(k))G.set(k,{nm,d,p:[]});G.get(k).p.push(t)}
+    for(const g of G.values()){const e=get(g.nm);e.days.add(g.d);const a=Math.min(...g.p),b=Math.max(...g.p);if(a>start)e.late++;if(g.p.length<2)e.miss++;else e.mins+=b-a}
+  }
+  const out=Object.values(A).map(e=>({name:e.name,days:e.days.size,late:e.late,miss:e.miss,hours:Math.round(e.mins/6)/10}));
+  if(!out.length)throw new Error("empty");return out}
+function kSales(){if(!SAL)return null;const g={};for(const r of SAL.rows){const x=g[r.s]=g[r.s]||{name:r.s,net:0,n:0,ret:0};x.net+=r.net;if(r.ret)x.ret+=-r.net;else x.n++}return Object.values(g)}
+const kMatch=(keys,k)=>keys.find(x=>x===k)||keys.find(x=>x&&k&&(x.includes(k)||k.includes(x)));
+function kCalc(){
+  const S=K.sales||[],A=K.att||[],c=K.cfg,keys=new Set();
+  const list=[];const add=(nm)=>{const k=norm(nm);const ex=kMatch([...keys],k);if(ex)return list.find(e=>e.k===ex);keys.add(k);const e={k,name:nm};list.push(e);return e};
+  S.forEach(s=>{add(s.name).s=s});A.forEach(a=>{const e=add(a.name);e.a=a});Object.keys(K.emp).forEach(n=>add(n));
+  const SC=[[0,0,"ضعيف"],[60,.25,"مقبول"],[70,.5,"جيد"],[80,.75,"جيد جداً"],[90,1,"ممتاز"]];
+  return list.map(e=>{const cf=K.emp[e.name]||K.emp[Object.keys(K.emp).find(n=>norm(n)===e.k)]||{};
+    const base=+cf.base||0,tg=+cf.target||0,mb=+cf.maxBonus||0,man=Math.min(45,Math.max(0,+cf.manual||0));
+    const net=e.s?e.s.net:0,hasA=!!e.a,days=hasA?e.a.days:0,late=hasA?e.a.late:0,miss=hasA?e.a.miss:0;
+    const wd=+c.workDays||26,absent=hasA?Math.max(0,wd-days):0;
+    const sp=tg>0?Math.min(1,net/tg)*35:0;
+    const ap=hasA?Math.min(1,days/wd)*8+Math.max(0,1-late/5)*7+Math.max(0,1-miss/6)*5:0;
+    const tot=sp+ap+man;let r=SC[0];for(const x of SC)if(tot>=x[0])r=x;
+    const comm=net>0?net*(+c.comm||0)/100:0,bonus=mb*r[1],dl=late*(+c.lateDed||0),dm=miss*(+c.missDed||0),da=base&&wd?absent*base/wd:0;
+    return {name:e.name,net,n:e.s?e.s.n:0,days,late,miss,hours:hasA?e.a.hours:0,absent,hasA,base,tg,mb,man,sp,ap,tot,rate:r[2],comm,bonus,dl,dm,da,pay:base+comm+bonus-dl-dm-da}})}
+const kSave=()=>{try{ls("kpi",JSON.stringify({cfg:K.cfg,emp:K.emp}))}catch(_){}setDoc(doc(db,"settings","kpi"),{cfg:K.cfg,emp:K.emp}).catch(()=>{})};
+function renderKpi(){
+  const R=kCalc(),c=K.cfg,T=R.reduce((a,x)=>a+x.pay,0);
+  const inp=(n,f,v,ph)=>`<input class="in" data-e="${esc(n)}" data-f="${f}" type="number" inputmode="decimal" placeholder="${ph}" value="${v||""}" style="width:100%;padding:8px">`;
+  $("#kb").innerHTML=`<div style="display:grid;gap:8px;grid-template-columns:1fr 1fr;margin:6px 0"><label class="btn" style="text-align:center;position:relative;overflow:hidden;display:block;background:#1f7a4d">📈 تقرير المبيعات<input id="ksf" type="file" accept=".xlsx,.xls" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></label><label class="btn" style="text-align:center;position:relative;overflow:hidden;display:block;background:#2b6c8f">🕘 تقرير الحضور<input id="kaf" type="file" accept=".xlsx,.xls,.csv" style="position:absolute;inset:0;width:100%;height:100%;opacity:0"></label></div>
+  <div class="meta">${K.sales?"✔ مبيعات: "+K.sales.length+" بائع":"مبيعات: لسه"} • ${K.att?"✔ حضور: "+K.att.length+" موظف":"حضور: لسه"}</div>
+  <button class="a" id="kcfg" style="margin:6px 0">⚙️ إعدادات الحساب (العمولة والخصومات)</button><div id="kcb" class="hide" style="border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px">
+    <div class="meta">عمولة % من صافي المبيعات</div><input class="in" id="kc_comm" type="number" inputmode="decimal" value="${c.comm}">
+    <div class="meta">خصم كل تأخير (جنيه)</div><input class="in" id="kc_lateDed" type="number" inputmode="decimal" value="${c.lateDed}">
+    <div class="meta">خصم كل انصراف غير مسجل (جنيه)</div><input class="in" id="kc_missDed" type="number" inputmode="decimal" value="${c.missDed}">
+    <div class="meta">أيام الشغل في الشهر (والغياب بيتخصم من الأساسي ÷ الأيام دي)</div><input class="in" id="kc_workDays" type="number" inputmode="numeric" value="${c.workDays}">
+    <div class="meta">بداية الدوام (مثال 09:00)</div><input class="in" id="kc_start" value="${esc(c.start)}" dir="ltr">
+    <div class="meta">دقايق السماح</div><input class="in" id="kc_grace" type="number" inputmode="numeric" value="${c.grace}"></div>
+  <div style="background:var(--brand);color:#fff;border-radius:12px;padding:12px;margin:8px 0"><b>إجمالي المرتبات: ${money(T)} جنيه</b><div style="font-size:13px;opacity:.9">${R.length} موظف</div></div>
+  ${R.map(x=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:#fff"><div style="display:flex;justify-content:space-between;font-weight:700"><span>${esc(x.name)}</span><span style="color:var(--brand)">${money(x.pay)} جنيه</span></div>
+  <div class="meta" style="margin:4px 0">مبيعات صافي ${money(x.net)} (${x.n} فاتورة) • حضور ${x.hasA?x.days+" يوم، تأخير "+x.late+"، انصراف ناقص "+x.miss+"، غياب "+x.absent:"لسه"} • KPI <b>${x.tot.toFixed(1)}</b> (${x.rate})</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${inp(x.name,"base",x.base,"الأساسي")}${inp(x.name,"target",x.tg,"تارجت المبيعات")}${inp(x.name,"maxBonus",x.mb,"أقصى حافز KPI")}${inp(x.name,"manual",x.man,"درجة يدوية من 45")}</div>
+  <div class="meta" style="margin-top:6px">أساسي ${money(x.base)} + عمولة ${money(x.comm)} + حافز ${money(x.bonus)} − تأخير ${money(x.dl)} − انصراف ${money(x.dm)} − غياب ${money(x.da)}</div></div>`).join("")||'<p class="meta">ارفع تقرير المبيعات أو الحضور.</p>'}
+  ${R.length?'<button class="a" id="kcopy">📋 نسخ ملخص المرتبات</button>':""}<p class="meta">الدرجة اليدوية (من 45) = التشغيل والمخزون والعملاء وبيئة العمل (نظافة، مبادرة، موبايل...). مبيعات 35 + حضور 20 محسوبين تلقائي.</p>`;
+  const sf=$("#ksf"),af=$("#kaf");
+  sf.onchange=async e=>{const f=e.target.files[0];if(!f)return;try{SAL=await parseSales(f);K.sales=kSales();renderKpi()}catch(x){say("مقدرتش أقرا تقرير المبيعات.")}};
+  af.onchange=async e=>{const f=e.target.files[0];if(!f)return;try{K.att=await parseAtt(f);renderKpi()}catch(x){say("مقدرتش أقرا تقرير الحضور — ابعتلي نموذج منه.")}};
+  $("#kcfg").onclick=()=>$("#kcb").classList.toggle("hide");
+  $("#kcb").onchange=e=>{const id=e.target.id.replace("kc_","");K.cfg[id]=e.target.type==="number"?+e.target.value||0:e.target.value;kSave();renderKpi();$("#kcb").classList.remove("hide")};
+  $("#kb").querySelectorAll("input[data-e]").forEach(i=>i.onchange=()=>{const n=i.dataset.e;(K.emp[n]=K.emp[n]||{})[i.dataset.f]=+i.value||0;kSave();renderKpi()});
+  const cp=$("#kcopy");if(cp)cp.onclick=()=>{const t="مرتبات الشهر:\n"+R.map(x=>`${x.name}: ${money(x.pay)} جنيه (KPI ${x.tot.toFixed(0)} - ${x.rate})`).join("\n")+"\nالإجمالي: "+money(T)+" جنيه";navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>say("اتنسخ"),()=>say("مقدرتش أنسخ"))};
+}
+async function openKpi(){
+  if(!await ownerAuth())return;
+  try{const l=JSON.parse(ls("kpi")||"null");if(l){K.cfg={...KDEF,...l.cfg};K.emp=l.emp||{}}}catch(_){}
+  try{const sn=await getDoc(doc(db,"settings","kpi"));if(sn.exists()){const v=sn.data();K.cfg={...KDEF,...(v.cfg||{})};K.emp=v.emp||{}}}catch(_){}
+  open(`<h2>📊 KPI والمرتبات</h2><div id="kb" style="max-height:72vh;overflow:auto"></div><button class="a" id="ksl">📈 تفاصيل مبيعات البائعين</button><button class="a" id="kx">إغلاق</button>`);
+  $("#kx").onclick=close;$("#ksl").onclick=()=>openSales(true);if(SAL&&!K.sales)K.sales=kSales();renderKpi()}
+$("#salmode").onclick=openKpi;
 
 /* ===== سجل الطلبيات لكل شركة ===== */
 let olSup="";
