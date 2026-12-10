@@ -157,6 +157,8 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
     <button class="btn big" id="dbtmode" style="background:var(--need)">💬 مطالبة العملاء</button>
     <button class="btn big" id="olgmode" style="background:#5b4b9a">📚 سجل الطلبيات</button>
     <button class="btn big" id="vfmode" style="background:#c0392b">💵 تحويلات فودافون كاش</button>
+    <button class="btn big" id="attmode" style="background:#2b6c8f">🕘 حضور وانصراف</button>
+    <button class="btn big" id="salmode" style="background:#1f7a4d">📈 مبيعات البائعين</button>
     <button class="a hide" id="pend" style="border-color:var(--bad);color:var(--bad);font-weight:700;padding:12px"></button>
     <input class="in" id="q" type="search" placeholder="ابحث بالصنف أو اسم العميل أو رقم تليفونه">
     <div class="tabs" role="tablist" id="tabs">
@@ -365,7 +367,7 @@ function render(){renderOrd();
     const curIdx=steps.findIndex(x=>!x[1]);
     const stepper=stage==="nf"||stage==="ret"?"":`<div class="stp">${steps.map((x,n)=>`<div class="st ${x[1]?"done":n===curIdx?"cur":""}"><i>${x[1]?"✓":""}</i><span>${x[0]}</span><small>${x[1]?dt(x[2]):""}</small></div>`).join("")}</div>`;
     let sl=["⏳ لسه ما اتطلبش من الشركة",""];
-    if(stage==="ret")sl=i.retState==="done"?["✅ تم عمل مرتجع — إشعار رقم "+esc(i.retNotice||"—")+(i.retReason?" ("+esc(i.retReason)+")":""),"s-ok"]:["↩ لازم يتعمل مرتجع — "+esc(i.retReason||"")+(i.retQty?" • الكمية "+esc(i.retQty):"")+(i.retInvoice?" • فاتورة رقم "+esc(i.retInvoice):"")+(i.supplier?" • "+esc(i.supplier):"")+(i.retPhoto?" • 🧾 فيه صورة":"")+(i.retSupSent?" • ✔ المورد اتبلّغ":"")+(i.retSupvSent?" • ✔ المشرف اتبلّغ":""),"s-bad"];
+    if(stage==="ret")sl=i.retState==="done"?["✅ تم عمل مرتجع — إشعار رقم "+esc(i.retNotice||"—")+(i.retReason?" ("+esc(i.retReason)+")":"")+(i.retNoticePhoto?" • 📷 فيه صورة الإشعار":""),"s-ok"]:["↩ لازم يتعمل مرتجع — "+esc(i.retReason||"")+(i.retQty?" • الكمية "+esc(i.retQty):"")+(i.retInvoice?" • فاتورة رقم "+esc(i.retInvoice):"")+(i.supplier?" • "+esc(i.supplier):"")+(i.retPhoto?" • 🧾 فيه صورة":"")+(i.retSupSent?" • ✔ المورد اتبلّغ":"")+(i.retSupvSent?" • ✔ المشرف اتبلّغ":""),"s-bad"];
     else if(stage==="nf")sl=["❌ مش لاقيينه"+(i.nfNote?" — "+esc(i.nfNote):""),"s-bad"];
     else if(i.archived||stage==="archive")sl=[i.retState==="done"?"↩ مرتجع — إشعار رقم "+esc(i.retNotice||"—"):i.delivered?"🤝 اتسلّم للعميل":i.notfound?"❌ مش لاقيينه":"🗄 مؤرشف","s-gray"];
     else if(i.status==="ordered")sl=["📦 اتطلب"+(i.supplier?" من "+esc(i.supplier):"")+" بواسطة "+esc(i.orderedBy||"")+" — مستني الوصول","s-ord"];
@@ -378,7 +380,7 @@ const tel=String(i.phone||"").replace(/[^\d+]/g,"");
     const notif=(i.imgId?`<button class="a" data-a="img">🖼 الروشتة</button>`:"")+(isC&&stage!=="archive"?`<button class="a" data-a="notif">${i.notified?"إلغاء علامة اتبلّغ":"✔ اتبلّغ العميل"}</button>`:"");
     const deliver=isC&&stage==="arrived"?`<button class="a g" data-a="deliver">🤝 اتسلّم للعميل</button>`:"";
     const retBtn=stage==="ordered"?`<button class="a d" data-a="ret">📄 في الفاتورة ولم يصل</button>`:stage==="arrived"?`<button class="a d" data-a="ret">↩ مرتجع</button>`:"";
-    const retAct=stage==="ret"?`<button class="a" data-a="photo">🧾 ${i.retPhoto?"صورة الفاتورة":"أضف صورة الفاتورة"}</button>`+(i.retState==="done"?`<button class="a" data-a="retdone">✏️ تعديل رقم الإشعار</button>`:`<button class="a g" data-a="retdone">✔ تم عمل مرتجع</button><button class="a" data-a="retnotify">📲 إشعار المورد والمشرف</button><button class="a" data-a="retcancel">إلغاء المرتجع</button>`):"";
+    const retAct=stage==="ret"?`<button class="a" data-a="photo">🧾 ${i.retPhoto?"صورة الفاتورة":"أضف صورة الفاتورة"}</button>`+(i.retState==="done"?`<button class="a" data-a="retdone">✏️ تعديل رقم الإشعار${i.retNoticePhoto?" / 📷 الصورة":""}</button>`:`<button class="a g" data-a="retdone">✔ تم عمل مرتجع</button><button class="a" data-a="retnotify">📲 إشعار المورد والمشرف</button><button class="a" data-a="retcancel">إلغاء المرتجع</button>`):"";
     const nfBtn=(stage==="needed"||stage==="ordered")?`<button class="a d" data-a="nf">❌ ${isC?"مش لاقيينه":"غير متوافر"}</button>`:"";
     const arch=stage==="arrived"||stage==="nf"||(stage==="ret"&&i.retState==="done")?`<button class="a" data-a="archive">🗄 أرشفة</button>`:"";
     const unnf=stage==="nf"?`<button class="a" data-a="unnf">↩ رجّعه للطلب</button>`:"";
@@ -463,7 +465,7 @@ const imgToData=file=>new Promise((res,rej)=>{const r=new FileReader();r.onerror
 const shareImg=async(data,title)=>{try{const b=await (await fetch(data)).blob();const f=new File([b],"invoice.jpg",{type:"image/jpeg"});
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:title});return}}catch(e){if(e&&e.name==="AbortError")return}
   say("جهازك مش بيدعم مشاركة الصورة من هنا. افتح «🧾 صورة الفاتورة» واحفظ الصورة وابعتها يدوي.")};
-const PHOTO_PICK=`<label class="a" style="display:block;text-align:center;cursor:pointer">📷 صوّر الفاتورة أو اختار صورة<input type="file" id="rp" accept="image/*" hidden></label><img id="rpv" class="hide" alt="" style="width:100%;border-radius:10px">`;
+const PHOTO_PICK=`<label class="a" style="display:block;text-align:center;cursor:pointer">📷 صوّر الفاتورة<input type="file" id="rp" accept="image/*" capture="environment" hidden></label><label class="a" style="display:block;text-align:center;cursor:pointer">🖼 أو اختار صورة من المعرض<input type="file" id="rp2" accept="image/*" hidden></label><img id="rpv" class="hide" alt="" style="width:100%;border-radius:10px">`;
 function askReturn(it,opt={}){
   let why=opt.why||(it.status==="ordered"?RET_WHY[0]:RET_WHY[1]),photo=null;
   const list=opt.arrive?RET_WHY.slice(1):RET_WHY;
@@ -477,7 +479,8 @@ function askReturn(it,opt={}){
   $(".panel").onclick=null;
   $("#rx").onclick=close;
   $("#rw").onclick=e=>{const b=e.target.closest("button");if(!b)return;why=b.dataset.w;[...$("#rw").children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
-  $("#rp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{photo=await imgToData(f);$("#rpv").src=photo;$("#rpv").classList.remove("hide")}catch(_){say("الصورة ما اتحمّلتش، جرّب صورة تانية.")}};
+  const rpf=async e=>{const f=e.target.files[0];if(!f)return;try{photo=await imgToData(f);$("#rpv").src=photo;$("#rpv").classList.remove("hide")}catch(_){say("الصورة ما اتحمّلتش، جرّب صورة تانية.")}};
+  $("#rp").onchange=rpf;$("#rp2").onchange=rpf;
   $("#rok").onclick=()=>{const sp=$("#rs").value.trim();if(sp)ls("lastSupplier",sp);
     const d={retState:"pending",retReason:why,retInvoice:$("#ri").value.trim(),retQty:+$("#rq").value||1,retNote:$("#rn").value.trim(),retBy:me.name,retAt:serverTimestamp(),retSupSent:false,retSupvSent:false,supplier:sp};
     if(opt.arrive){d.status="arrived";d.arrivedBy=me.name;d.arrivedAt=serverTimestamp()}
@@ -488,13 +491,14 @@ function askReturn(it,opt={}){
 function photoSheet(it){
   let data=null;
   open(`<h2>🧾 فاتورة «${esc(it.name)}»</h2><div id="pv" class="meta">جارٍ التحميل…</div>
-  <label class="a" style="display:block;text-align:center;cursor:pointer">📷 أضف أو غيّر الصورة<input type="file" id="pp" accept="image/*" hidden></label>
+  <label class="a" style="display:block;text-align:center;cursor:pointer">📷 صوّر فاتورة جديدة<input type="file" id="pp" accept="image/*" capture="environment" hidden></label><label class="a" style="display:block;text-align:center;cursor:pointer">🖼 أو اختار صورة من المعرض<input type="file" id="pp2" accept="image/*" hidden></label>
   <button class="btn" id="psh" style="background:#2e5aa8">📎 إرسال الصورة على واتساب</button><button class="a" id="px">إغلاق</button>`);
   $("#px").onclick=close;
   const show=()=>{$("#pv").innerHTML=data?`<img src="${data}" alt="صورة الفاتورة" style="width:100%;border-radius:10px">`:"مفيش صورة لسه."};
   getDoc(doc(db,"photos",it.id)).then(sn=>{data=sn.exists()?sn.data().data:null;show()}).catch(()=>{$("#pv").textContent="تعذّر تحميل الصورة."});
-  $("#pp").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{data=await imgToData(f);show();
+  const ppf=async e=>{const f=e.target.files[0];if(!f)return;try{data=await imgToData(f);show();
     await setDoc(doc(db,"photos",it.id),{item:it.id,data,by:me.name,ts:serverTimestamp()});await updateDoc(doc(db,"items",it.id),{retPhoto:true})}catch(err){wfail(err)}};
+  $("#pp").onchange=ppf;$("#pp2").onchange=ppf;
   $("#psh").onclick=()=>{if(!data){say("مفيش صورة تتبعت.");return}shareImg(data,`فاتورة ${it.supplier||""} — ${it.name}`)};
 }
 function notifyReturn(it,photoData){
@@ -522,12 +526,22 @@ function notifyReturn(it,photoData){
     if(!d){say("الصورة مش متاحة.");return}shareImg(d,`فاتورة ${sup} — ${it.name}`)};
 }
 function askRetDone(it){
+  let np=null,chg=false;
   open(`<h2>تم عمل مرتجع «${esc(it.name)}»</h2>
   <input class="in" id="rno" placeholder="رقم إشعار المرتجع" value="${esc(it.retNotice||"")}" dir="ltr" autocomplete="off">
+  <label class="a" style="display:block;text-align:center;cursor:pointer">📷 صوّر إشعار المرتجع<input type="file" id="rnp" accept="image/*" capture="environment" hidden></label>
+  <label class="a" style="display:block;text-align:center;cursor:pointer">🖼 أو اختار صورة من المعرض<input type="file" id="rnq" accept="image/*" hidden></label>
+  <div id="rnv" class="meta">${it.retNoticePhoto?"جارٍ تحميل صورة الإشعار…":""}</div>
   <button class="btn" id="rok">تأكيد</button><button class="a" id="rx">إلغاء</button>`);
   $("#rno").focus();$("#rx").onclick=close;
+  const show=()=>{$("#rnv").innerHTML=np?`<img src="${np}" alt="إشعار المرتجع" style="width:100%;border-radius:10px">`:""};
+  if(it.retNoticePhoto)getDoc(doc(db,"photos",it.id+"_n")).then(sn=>{if(!chg){np=sn.exists()?sn.data().data:null;show()}}).catch(()=>{$("#rnv").textContent="تعذّر تحميل الصورة."});
+  const pick=async e=>{const f=e.target.files[0];if(!f)return;try{np=await imgToData(f);chg=true;show()}catch(err){wfail(err)}};
+  $("#rnp").onchange=pick;$("#rnq").onchange=pick;
   $("#rok").onclick=()=>{const n=$("#rno").value.trim();if(!n){$("#rno").focus();return}close();
-    updateDoc(doc(db,"items",it.id),{retState:"done",retNotice:n,retDoneAt:serverTimestamp(),retDoneBy:me.name}).catch(wfail)};
+    const d={retState:"done",retNotice:n,retDoneAt:serverTimestamp(),retDoneBy:me.name};
+    if(chg&&np){d.retNoticePhoto=true;setDoc(doc(db,"photos",it.id+"_n"),{item:it.id,kind:"notice",data:np,by:me.name,ts:serverTimestamp()}).catch(wfail)}
+    updateDoc(doc(db,"items",it.id),d).catch(wfail)};
 }
 function sendReturns(){
   const P=items.filter(i=>i.retState==="pending");if(!P.length){say("مفيش مرتجعات مستنية.");return}
@@ -1074,9 +1088,11 @@ function renderDay(){
   $("#dayl").innerHTML=L.map((g,i)=>{const ph=dayPhone(g),msg=dayMsg(g),bad=g.tot<=0;
     return `<div class="dc ${sent[g.key]?"sent":""}"><div class="inf"><div class="nm">${esc(g.name)}</div><div class="ph">${ph?esc(ph):"مفيش رقم"}</div><div class="am">${money(g.tot)} • دفع ${money(g.paid)}${g.rem>0.5?" • باقي "+money(g.rem):""}${bad?" (مرتجع)":""}${(()=>{const o=dayOld(g);return o==null?" • <span style=\"color:var(--mute)\">مش في المدينين</span>":o>0.5?" • قديم "+money(o)+" • إجمالي "+money(o+Math.max(0,g.rem)):""})()}</div></div>${ph?`<div class="bt"><a class="wa" data-k="${esc(g.key)}" href="https://wa.me/2${ph}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${sent[g.key]?"✔ اتبعتت":"📲 واتساب"}</a><a class="sm" data-k="${esc(g.key)}" href="sms:+2${ph}?&body=${encodeURIComponent(msg)}">✉️ SMS</a></div>`:`<button class="a" data-np="${i}">➕ رقم</button>`}</div>`}).join("")||'<p class="meta">مفيش حركة.</p>';
   $("#dapply").style.display=L.length&&D.applied!==dayKey()?"block":"none";
+  {const Q=L.filter(g=>dayPhone(g)&&!sent[g.key]),np=L.filter(g=>!dayPhone(g)).length;$("#dnw").style.display=L.length?"block":"none";
+    $("#dnl").textContent=Q.length?`التالي: ${cleanN(Q[0].name)} (${Q.length} متبقي)`:"✔ خلصت كل الرسايل"+(np?` — ${np} من غير رقم`:"");$("#dnext").disabled=$("#dnexts").disabled=!Q.length}
   $("#dayh").textContent=(D.applied===dayKey()?"✔ حركة اليوم اتثبّتت في الحساب • ":"")+`${L.length} عميل • ${L.filter(g=>sent[g.key]).length} اتبعتلهم`}
 $("#dday").onclick=()=>{
-  open(`<h2>📋 حركة اليوم</h2><p class="meta">ارفع تقرير «مبيعات أجلة مسدد وغير مسدد» (إكسل) من فارما فلاي.</p><label class="btn" style="text-align:center;position:relative;overflow:hidden;display:block">📂 اختار التقرير<input id="dyf" type="file" accept=".xlsx,.xls" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><label class="meta" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="dinc" style="width:20px;height:20px"> تقرير المدينين اتسحب بعد مبيعات النهاردة (يشمل باقي النهاردة)</label><div id="dyw"></div><div class="meta" id="dolds"></div><div class="meta" id="dayh" style="margin-top:6px"></div><button class="btn" id="dapply" style="display:none;background:var(--ok)">✔ تثبيت حركة اليوم في الحساب</button><div id="dayl" style="max-height:55vh;overflow:auto"></div><button class="a" id="dyx">إغلاق</button>`);
+  open(`<h2>📋 حركة اليوم</h2><p class="meta">ارفع تقرير «مبيعات أجلة مسدد وغير مسدد» (إكسل) من فارما فلاي.</p><label class="btn" style="text-align:center;position:relative;overflow:hidden;display:block">📂 اختار التقرير<input id="dyf" type="file" accept=".xlsx,.xls" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><label class="meta" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="dinc" style="width:20px;height:20px"> تقرير المدينين اتسحب بعد مبيعات النهاردة (يشمل باقي النهاردة)</label><div id="dyw"></div><div class="meta" id="dolds"></div><div class="meta" id="dayh" style="margin-top:6px"></div><button class="btn" id="dapply" style="display:none;background:var(--ok)">✔ تثبيت حركة اليوم في الحساب</button><div id="dnw" style="display:none"><div class="meta" id="dnl" style="margin:6px 0;font-weight:700"></div><div style="display:flex;gap:8px"><button class="btn" id="dnext" style="background:#25a244">📲 واتساب</button><button class="btn" id="dnexts" style="background:#2e5aa8">✉️ SMS</button></div></div><div id="dayl" style="max-height:55vh;overflow:auto"></div><button class="a" id="dyx">إغلاق</button>`);
   $("#dyx").onclick=close;
   $("#dapply").onclick=()=>{
     if(!dDay||D.applied===dayKey())return;
@@ -1091,6 +1107,9 @@ $("#dday").onclick=()=>{
   $("#dyw").innerHTML=dWarnHtml();$("#dinc").checked=dIncl;$("#dinc").onchange=()=>{dIncl=$("#dinc").checked;if(dDay)renderDay()};
   $("#dolds").textContent=D.rows.length?"الحساب القديم من تقرير المدينين بتاريخ "+new Date(D.ts).toLocaleDateString("ar-EG",{day:"numeric",month:"long"})+" ("+D.rows.length+" عميل)":"⚠️ مفيش تقرير مدينين مرفوع — الرسالة هتبقى من غير الحساب القديم.";
   $("#dyf").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{dDay={list:(await parseDay(f)).sort((a,b)=>b.tot-a.tot),sent:{}};renderDay()}catch(x){say("مقدرتش أقرا التقرير. لازم فيه أعمدة: اسم العميل، المجموع، المدفوع.")}};
+  const nxt=sms=>{if(!dDay)return;const g=dDay.list.find(x=>dayPhone(x)&&!dDay.sent[x.key]);if(!g)return;dDay.sent[g.key]=1;const ph=dayPhone(g),m=dayMsg(g);
+    if(sms){const a=document.createElement("a");a.href="sms:+2"+ph+"?&body="+encodeURIComponent(m);document.body.appendChild(a);a.click();a.remove()}else waOpen(ph,m);setTimeout(renderDay,400)};
+  $("#dnext").onclick=()=>nxt(false);$("#dnexts").onclick=()=>nxt(true);
   $("#dayl").onclick=e=>{
     const w=e.target.closest("a.wa,a.sm");if(w){dDay.sent[w.dataset.k]=1;setTimeout(renderDay,400);return}
     const b=e.target.closest("[data-np]");if(!b)return;const g=dDay.list[+b.dataset.np];
@@ -1281,6 +1300,134 @@ $("#vlk").onclick=async()=>{
 };
 $("#vq").oninput=renderVf;
 $("#vdays").onclick=e=>{const b=e.target.closest("button[data-d]");if(!b)return;vfDay=b.dataset.d;renderVf()};
+
+/* ===== حضور وانصراف (بالموقع) ===== */
+const hav=(a,b,c,d)=>{const t=x=>x*Math.PI/180,s=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 12742000*Math.asin(Math.sqrt(s))};
+const hmT=ms=>ms?new Date(ms).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}):"—";
+const msOf=d=>d.ts&&d.ts.toMillis?d.ts.toMillis():(d.ts instanceof Date?d.ts.getTime():0);
+const getPos=()=>new Promise((ok,no)=>{if(!navigator.geolocation)return no({code:0});navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:20000,maximumAge:0})});
+async function attLoad(){const sn=await getDocs(query(collection(db,"attend"),orderBy("ts","desc"),limit(500)));const L=[];sn.forEach(d=>L.push({id:d.id,...d.data()}));return L}
+const askPin=t=>new Promise(res=>{open(`<h2>${t}</h2><input class="in" id="apn" type="password" inputmode="numeric" autocomplete="off" style="direction:ltr"><button class="btn" id="apk">تأكيد</button><button class="a" id="apc">إلغاء</button>`);
+  setTimeout(()=>{const e=$("#apn");e&&e.focus()},50);$("#apn").onkeydown=e=>{if(e.key==="Enter")$("#apk").click()};
+  $("#apc").onclick=()=>{close();res(null)};$("#apk").onclick=()=>{const v=$("#apn").value.trim();close();res(v)}});
+async function attCfg(){try{const sn=await getDoc(doc(db,"settings","attloc"));return sn.exists()?sn.data():null}catch(e){return null}}
+async function openAtt(){
+  if(!me.name){askWho();return}
+  open(`<h2>🕘 حضور وانصراف</h2><div class="meta">الموظف: <b>${esc(me.name)}</b></div><div id="attst" class="meta" style="min-height:44px">جاري التحميل…</div><div class="row2"><button class="btn" id="atin" style="background:var(--ok)">✅ حضور</button><button class="btn" id="atout" style="background:var(--need)">🚪 انصراف</button></div><button class="a" id="atad">⚙️ إدارة وتقرير (المالك/المشرف)</button><button class="a" id="atx">إغلاق</button>`);
+  $("#atx").onclick=close;$("#atin").onclick=()=>attPress("in");$("#atout").onclick=()=>attPress("out");$("#atad").onclick=attAdmin;
+  try{const L=(await attLoad()).filter(r=>r.name===me.name&&r.day===dayKey()).sort((a,b)=>msOf(a)-msOf(b));
+    if($("#attst"))$("#attst").innerHTML=L.length?"النهاردة: "+L.map(r=>`${r.type==="in"?"✅ حضور":"🚪 انصراف"} ${hmT(msOf(r))}`).join(" • "):"لسه ماسجّلتش النهاردة."}catch(e){if($("#attst"))$("#attst").textContent="تعذّر تحميل السجل"}
+}
+async function attPress(type){
+  const nm=me.name;let P={};
+  try{const sn=await getDoc(doc(db,"settings","attpins"));if(sn.exists())P=sn.data().p||{}}catch(e){wfail(e);return}
+  const mine=P[nm];
+  const pin=await askPin(mine?`الرقم السري لـ ${esc(nm)}`:`اختار رقم سري شخصي لـ ${esc(nm)} (4 أرقام على الأقل)`);
+  if(pin==null)return;
+  if(!mine){if(pin.length<4){say("الرقم لازم 4 أرقام على الأقل");return}
+    try{await setDoc(doc(db,"settings","attpins"),{p:{[nm]:await sha(pin)}},{merge:true})}catch(e){wfail(e);return}}
+  else if(await sha(pin)!==mine){say("الرقم غلط");return}
+  const cfg=await attCfg();
+  if(!cfg||cfg.lat==null){say("موقع الصيدلية لسه ماتحددش. المالك يحدده من «إدارة وتقرير».");return}
+  say("📍 بحدد موقعك…");
+  let pos;try{pos=await getPos()}catch(e){say(e&&e.code===1?"اسمح للمتصفح باستخدام الموقع من إعدادات الموقع وجرّب تاني.":"مقدرتش أحدد الموقع. فعّل GPS وجرّب تاني.");return}
+  const acc=pos.coords.accuracy,dist=hav(pos.coords.latitude,pos.coords.longitude,cfg.lat,cfg.lng);
+  if(acc>150){say(`دقة الموقع ضعيفة (${Math.round(acc)} م). قرّب من الشباك وجرّب تاني.`);return}
+  if(dist>(cfg.r||60)){say(`إنت بعيد ${Math.round(dist)} متر عن الصيدلية. التسجيل من جوّه الصيدلية بس.`);return}
+  try{
+    const last=(await attLoad()).filter(r=>r.name===nm&&r.day===dayKey()).sort((a,b)=>msOf(b)-msOf(a))[0];
+    if(last&&last.type===type&&!confirm(`سجّلت ${type==="in"?"حضور":"انصراف"} النهاردة الساعة ${hmT(msOf(last))}. تسجّل تاني؟`))return;
+    await addDoc(collection(db,"attend"),{name:nm,type,day:dayKey(),ts:serverTimestamp(),lat:pos.coords.latitude,lng:pos.coords.longitude,acc:Math.round(acc),dist:Math.round(dist)});
+  }catch(e){wfail(e);return}
+  say(`اتسجّل ${type==="in"?"الحضور":"الانصراف"} ✅`);openAtt();
+}
+async function attAdmin(){
+  let h="";try{const sn=await getDoc(doc(db,"settings","vfpin"));if(sn.exists())h=sn.data().h||""}catch(e){wfail(e);return}
+  const v=await askPin(h?"الرقم السري (المالك/المشرف)":"اختار رقم سري للمالك والمشرف (4 أرقام على الأقل)");
+  if(v==null)return;
+  if(!h){if(v.length<4){say("الرقم لازم 4 أرقام على الأقل");return}try{await setDoc(doc(db,"settings","vfpin"),{h:await sha(v)})}catch(e){wfail(e);return}}
+  else if(await sha(v)!==h){say("الرقم غلط");return}
+  attAdminSheet();
+}
+async function attAdminSheet(){
+  const cfg=await attCfg();
+  open(`<h2>⚙️ إدارة الحضور</h2><div class="meta">${cfg&&cfg.lat!=null?"📍 موقع الصيدلية محدد ✔":"⚠️ موقع الصيدلية لسه ماتحددش"}</div>
+  <label class="meta">النطاق المسموح (متر)</label><input class="in" id="atr" type="number" inputmode="numeric" value="${cfg&&cfg.r||60}">
+  <button class="btn" id="atloc">📍 حدّد موقع الصيدلية من مكاني دلوقتي</button>
+  <button class="a" id="atrs">حفظ النطاق بس</button>
+  <button class="btn" id="atrep" style="background:#5b4b9a">📊 تقرير الحضور</button>
+  <button class="a" id="atpin">🔑 مسح الرقم السري لموظف</button>
+  <button class="a" id="atb">رجوع</button>`);
+  $("#atb").onclick=openAtt;
+  $("#atloc").onclick=async()=>{
+    const r=parseInt(a2e($("#atr").value))||60;say("📍 بحدد الموقع…");
+    let pos;try{pos=await getPos()}catch(e){say("مقدرتش أحدد الموقع. فعّل GPS واسمح بالإذن.");return}
+    if(pos.coords.accuracy>50&&!confirm(`دقة الموقع ${Math.round(pos.coords.accuracy)} م (ضعيفة). تحفظه برضه؟ الأفضل تقف جنب الشباك وتعيد.`))return;
+    try{await setDoc(doc(db,"settings","attloc"),{lat:pos.coords.latitude,lng:pos.coords.longitude,r,acc:Math.round(pos.coords.accuracy),ts:Date.now()})}catch(e){wfail(e);return}
+    say("اتحفظ موقع الصيدلية ✅");attAdminSheet()};
+  $("#atrs").onclick=async()=>{const r=parseInt(a2e($("#atr").value))||60;if(!cfg||cfg.lat==null){say("حدّد الموقع الأول");return}
+    try{await setDoc(doc(db,"settings","attloc"),{...cfg,r})}catch(e){wfail(e);return}say("اتحفظ النطاق");attAdminSheet()};
+  $("#atrep").onclick=attReport;
+  $("#atpin").onclick=async()=>{
+    let P={};try{const sn=await getDoc(doc(db,"settings","attpins"));if(sn.exists())P=sn.data().p||{}}catch(e){wfail(e);return}
+    const ns=Object.keys(P);open(`<h2>🔑 مسح رقم موظف</h2><p class="meta">الموظف هيختار رقم جديد في أول تسجيل بعدها.</p>${ns.map(n=>`<button class="a" data-n="${esc(n)}" style="margin-bottom:6px">${esc(n)}</button>`).join("")||'<p class="meta">مفيش أرقام متسجلة.</p>'}<button class="a" id="atb2">رجوع</button>`);
+    $("#atb2").onclick=attAdminSheet;
+    $("#sheet").querySelectorAll("button[data-n]").forEach(b=>b.onclick=async()=>{if(!confirm("تمسح رقم "+b.dataset.n+"؟"))return;delete P[b.dataset.n];try{await setDoc(doc(db,"settings","attpins"),{p:P})}catch(e){wfail(e);return}say("اتمسح");attAdminSheet()})};
+}
+async function attReport(){
+  open(`<h2>📊 تقرير الحضور</h2><div id="atrb" class="meta">جاري التحميل…</div><button class="a" id="atb3">رجوع</button>`);$("#atb3").onclick=attAdminSheet;
+  let L;try{L=await attLoad()}catch(e){wfail(e);return}
+  const g={};for(const r of L){const k=r.day+"|"+r.name;(g[k]=g[k]||{day:r.day,name:r.name,ins:[],outs:[],md:0}).md=Math.max(g[k].md,r.dist||0);(r.type==="in"?g[k].ins:g[k].outs).push(msOf(r))}
+  const rows=Object.values(g).map(x=>{const a=x.ins.length?Math.min(...x.ins):0,b=x.outs.length?Math.max(...x.outs):0;return {...x,a,b,h:a&&b&&b>a?(b-a)/36e5:0}});
+  const dk=d=>{const p=d.split("-").map(Number);return p[0]*10000+p[1]*100+p[2]};
+  rows.sort((x,y)=>dk(y.day)-dk(x.day)||x.name.localeCompare(y.name,"ar"));
+  const tot={};rows.forEach(r=>tot[r.name]=(tot[r.name]||0)+r.h);
+  const dt=d=>{const p=d.split("-");return p[2]+"/"+p[1]};
+  $("#atrb").innerHTML=!rows.length?"مفيش تسجيلات لسه.":`<div class="meta" style="margin-bottom:8px">إجمالي الساعات (آخر ${L.length} تسجيل): ${Object.entries(tot).map(([n,h])=>`<b>${esc(n)}</b> ${h.toFixed(1)} س`).join(" • ")}</div>
+  <div style="max-height:55vh;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="text-align:right"><th>اليوم</th><th>الموظف</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${rows.map(r=>`<tr style="border-top:1px solid var(--line)"><td>${dt(r.day)}</td><td>${esc(r.name)}</td><td>${hmT(r.a)}</td><td>${r.b?hmT(r.b):'<span style="color:var(--bad)">ناقص</span>'}</td><td>${r.h?r.h.toFixed(1):"—"}</td></tr>`).join("")}</table></div>`;
+}
+$("#attmode").onclick=openAtt;
+
+/* ===== تقرير مبيعات البائعين (شهري) ===== */
+async function ownerAuth(){
+  let h="";try{const sn=await getDoc(doc(db,"settings","vfpin"));if(sn.exists())h=sn.data().h||""}catch(e){wfail(e);return false}
+  const v=await askPin(h?"الرقم السري (المالك/المشرف)":"اختار رقم سري للمالك والمشرف (4 أرقام على الأقل)");
+  if(v==null)return false;
+  if(!h){if(v.length<4){say("الرقم لازم 4 أرقام على الأقل");return false}try{await setDoc(doc(db,"settings","vfpin"),{h:await sha(v)})}catch(e){wfail(e);return false}return true}
+  if(await sha(v)!==h){say("الرقم غلط");return false}return true}
+let SAL=null,salKind="all";
+async function parseSales(f){
+  if(!window.XLSX)await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
+  const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
+  const h=rows[0].map(x=>String(x).trim()),ix=re=>h.findIndex(x=>re.test(x));
+  const si=ix(/اسم البائع|^البائع/),ui=ix(/المستخدم/),ki=ix(/مبيعات\s*؟|نوع العملية/),ti=ix(/نوعية البيع/),pi=ix(/المدفوع/),ri=ix(/الباق/),mi=ix(/^المجموع|الإجمالي|الاجمالي/),di=ix(/الخصم/),dti=ix(/^التاريخ/);
+  if((si<0&&ui<0)||(pi<0&&mi<0))throw new Error("cols");
+  const num=v=>parseFloat(a2e(v).replace(/,/g,""))||0,out=[];let dmin=0,dmax=0;
+  for(const r of rows.slice(1)){
+    const sel=String(si>=0?r[si]:"").trim()||String(ui>=0?r[ui]:"").trim();if(!sel)continue;
+    const net=pi>=0?num(r[pi])+(ri>=0?num(r[ri]):0):num(r[mi])-(di>=0?num(r[di]):0);
+    const ret=ki>=0?/مرتج/.test(String(r[ki])):net<0;
+    let d=dti>=0?r[dti]:"";d=typeof d==="number"?Math.round((d-25569)*864e5):(d?Date.parse(d):0);if(d){dmin=dmin?Math.min(dmin,d):d;dmax=Math.max(dmax,d)}
+    out.push({s:sel,net,ret,t:ti>=0?String(r[ti]).trim():""})}
+  if(!out.length)throw new Error("empty");
+  return {rows:out,dmin,dmax,types:[...new Set(out.map(x=>x.t).filter(Boolean))]}}
+function renderSal(){
+  const L=SAL.rows.filter(r=>salKind==="all"||r.t===salKind),g={};
+  for(const r of L){const x=g[r.s]=g[r.s]||{n:0,sv:0,rn:0,rv:0};if(r.ret){x.rn++;x.rv+=r.net}else{x.n++;x.sv+=r.net}}
+  const A=Object.entries(g).map(([name,x])=>({name,...x,net:x.sv+x.rv,avg:x.n?x.sv/x.n:0})).sort((a,b)=>b.net-a.net);
+  const T=A.reduce((a,x)=>({n:a.n+x.n,sv:a.sv+x.sv,rn:a.rn+x.rn,rv:a.rv+x.rv,net:a.net+x.net}),{n:0,sv:0,rn:0,rv:0,net:0});
+  const fd=ms=>ms?new Date(ms).toLocaleDateString("ar-EG",{day:"numeric",month:"numeric"}):"";
+  const mx=Math.max(1,...A.map(x=>x.net));
+  $("#salb").innerHTML=`<div class="meta">الفترة: ${fd(SAL.dmin)} ← ${fd(SAL.dmax)} • ${L.length} عملية</div>
+  ${SAL.types.length>1?`<div class="seg" id="salk" style="grid-template-columns:repeat(${SAL.types.length+1},1fr);margin:8px 0"><button data-k="all" aria-pressed="${salKind==="all"}">الكل</button>${SAL.types.map(t=>`<button data-k="${esc(t)}" aria-pressed="${salKind===t}">${esc(t)}</button>`).join("")}</div>`:""}
+  <div style="background:var(--brand);color:#fff;border-radius:12px;padding:12px;margin:8px 0"><b>الإجمالي الصافي: ${money(T.net)} جنيه</b><div style="font-size:13.5px;opacity:.9">${T.n} فاتورة بيع (${money(T.sv)}) • ${T.rn} مرتجع (${money(T.rv)})</div></div>
+  ${A.map((x,i)=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;background:#fff"><div style="display:flex;justify-content:space-between;font-weight:700"><span>${i+1}. ${esc(x.name)}</span><span>${money(x.net)} جنيه</span></div><div style="height:6px;background:var(--line);border-radius:4px;margin:6px 0"><div style="height:6px;width:${Math.max(2,Math.round(Math.max(0,x.net)/mx*100))}%;background:var(--brand);border-radius:4px"></div></div><div class="meta">${x.n} فاتورة بيع • ${money(x.sv)} جنيه • متوسط الفاتورة ${money(x.avg)}${x.rn?` • مرتجع ${x.rn} (${money(x.rv)})`:""} • ${T.net>0?Math.round(Math.max(0,x.net)/T.net*100):0}% من الإجمالي</div></div>`).join("")}`;
+  const k=$("#salk");if(k)k.onclick=e=>{const b=e.target.closest("button[data-k]");if(!b)return;salKind=b.dataset.k;renderSal()}}
+$("#salmode").onclick=async()=>{
+  if(!await ownerAuth())return;
+  open(`<h2>📈 مبيعات البائعين</h2><p class="meta">ارفع تقرير المبيعات التفصيلي بالفواتير (إكسل) من فارما فلاي. فيه عمود «اسم البائع».</p><label class="btn" style="text-align:center;position:relative;overflow:hidden;display:block">📂 اختار التقرير<input id="salf" type="file" accept=".xlsx,.xls" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><div id="salb" style="max-height:60vh;overflow:auto;margin-top:8px"></div><button class="a" id="salx">إغلاق</button>`);
+  $("#salx").onclick=close;if(SAL)renderSal();
+  $("#salf").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{SAL=await parseSales(f);salKind="all";renderSal()}catch(x){say("مقدرتش أقرا التقرير. لازم فيه أعمدة: اسم البائع، المدفوع، الباقى.")}}};
 
 /* ===== سجل الطلبيات لكل شركة ===== */
 let olSup="";
