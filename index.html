@@ -189,7 +189,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
   <div class="ordh"><button class="a" id="dback">← رجوع</button><b>مطالبة العملاء</b><span id="dwhen"></span></div>
   <div class="dtop">
     <div id="dwarn"></div><div class="sum" id="dsum"></div>
-    <div class="row2"><button class="a" id="dimp">📥 رفع تقرير المدينين</button><button class="a" id="dday">📋 حركة اليوم</button><button class="a" id="dtpl">✏️ نص الرسالة</button><button class="a" id="dreset">↺ تصفير علامات الإرسال</button></div>
+    <div class="row2"><button class="a" id="dfly" style="background:var(--ord);color:#fff">🔄 تحديث من فارما فلاي</button><button class="a" id="dimp">📥 رفع تقرير المدينين</button><button class="a" id="dday">📋 حركة اليوم</button><button class="a" id="dtpl">✏️ نص الرسالة</button><button class="a" id="dreset">↺ تصفير علامات الإرسال</button></div>
     <div class="row2"><input class="in" id="dq" type="search" placeholder="ابحث بالاسم أو الرقم" style="flex:1;min-width:180px"><input class="in" id="dmin" type="number" inputmode="decimal" placeholder="أقل مبلغ" style="width:110px"></div>
     <div class="seg" id="dflt" style="grid-template-columns:repeat(3,1fr);margin-top:10px"><button data-f="all">الكل</button><button data-f="todo">لسه ما اتبعتش</button><button data-f="nophone">بدون رقم</button></div>
   </div>
@@ -1009,7 +1009,7 @@ function renderDbt(){
   const q=a2e($("#dq").value||"").trim().toLowerCase(),mn=parseFloat($("#dmin").value)||0.01;
   const all=D.rows.filter(r=>r.amt>=mn);
   const tot=all.reduce((a,r)=>a+r.amt,0),sent=all.filter(r=>D.sent[r.id]).length,nop=all.filter(r=>!r.phone).length;
-  $("#dwhen").textContent=D.ts?new Date(D.ts).toLocaleDateString("ar-EG",{day:"numeric",month:"long"}):"";
+  $("#dwhen").textContent=D.ts?(D.src==="fly"?"فارما فلاي • "+new Date(D.ts).toLocaleString("ar-EG",{day:"numeric",month:"long",hour:"numeric",minute:"2-digit"}):new Date(D.ts).toLocaleDateString("ar-EG",{day:"numeric",month:"long"})):"";
   $("#dsum").innerHTML=D.rows.length?`<span>عدد العملاء <b>${all.length}</b></span><span>الإجمالي <b>${money(tot)}</b> جنيه</span><span>اتبعت <b>${sent}</b></span>${nop?`<span style="color:var(--bad)">بدون رقم <b>${nop}</b></span>`:""}`:"";
   let L=all.filter(r=>dFlt==="todo"?!D.sent[r.id]:dFlt==="nophone"?!r.phone:true);
   if(q)L=L.filter(r=>(r.name+" "+r.phone+" "+r.id).toLowerCase().includes(q));
@@ -1124,13 +1124,32 @@ $("#dday").onclick=()=>{
 };
 let dUnl=false,dSub=null,dFromRemote=false;
 const dRef=()=>doc(db,"settings","debts");
-const dPush=()=>setDoc(dRef(),{ts:D.ts,rows:D.rows,sent:D.sent,ph:PH,applied:D.applied||"",log:(D.log||[]).slice(-300)}).catch(e=>say("اتحفظ على التليفون ده بس — مقدرتش أرفعه للباقي"));
+const dPush=()=>setDoc(dRef(),{ts:D.ts,rows:D.rows,sent:D.sent,ph:PH,applied:D.applied||"",src:D.src||"",log:(D.log||[]).slice(-300)}).catch(e=>say("اتحفظ على التليفون ده بس — مقدرتش أرفعه للباقي"));
 function dWatch(){if(dSub)return;dSub=onSnapshot(dRef(),sn=>{
   if(!sn.exists()){if(D.rows.length)dPush();return}
-  const v=sn.data();PH=v.ph||{};D={ts:v.ts||0,rows:(v.rows||[]).map(r=>({...r,phone:r.phone||PH[r.id]||""})),sent:v.sent||{},applied:v.applied||"",log:v.log||[]};
+  const v=sn.data();PH=v.ph||{};D={ts:v.ts||0,rows:(v.rows||[]).map(r=>({...r,phone:r.phone||PH[r.id]||""})),sent:v.sent||{},applied:v.applied||"",src:v.src||"",log:v.log||[]};
   dset("dbt",D);dset("dbtph",PH);if(dUnl)renderDbt()},()=>{dSub=null})}
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("pn:"+t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
-const showDbt=()=>{dUnl=true;dWatch();$("#dbt").classList.remove("hide");renderDbt()};
+/* أرصدة العملاء من فارما فلاي مباشرة (بيرفعها sync-debtors.ps1 من جهاز الصيدلية) */
+let flyBusy=false;
+async function loadFly(manual){
+  if(flyBusy)return;flyBusy=true;
+  try{
+    const m=await getDoc(doc(db,"debtors","meta"));
+    if(!m.exists()){if(manual)say("لسه مفيش بيانات من فارما فلاي");return}
+    const md=m.data(),ts=md.updatedAt&&md.updatedAt.toMillis?md.updatedAt.toMillis():0,n=+md.chunks||0;
+    if(!manual&&D.src==="fly"&&ts&&D.ts>=ts)return;
+    const arr=[];
+    for(let i=0;i<n;i++){const sn=await getDoc(doc(db,"debtors","c"+String(i).padStart(3,"0")));if(sn.exists()){try{arr.push(...JSON.parse(sn.data().d))}catch(e){}}}
+    if(arr.length<10){if(manual)say("البيانات ناقصة، جرّب تاني");return}
+    const rows=arr.map(x=>{const id=String(x.id);let ph=x.phone||PH[id]||"";if(!ph)ph=PH["n:"+nkey(x.name||"")]||"";return{id,name:x.name||"(بدون اسم)",phone:ph,amt:Math.round((+x.bal||0)*100)/100}});
+    D={ts:ts||Date.now(),rows,sent:D.sent||{},applied:dayKey(),log:D.log||[],src:"fly"};
+    dset("dbt",D);dPush();if(dUnl)renderDbt();
+    if(manual)say(`اتحدّث من فارما فلاي: ${rows.length} عميل`);
+  }catch(e){if(manual)say("مقدرتش أجيب البيانات من فارما فلاي")}
+  finally{flyBusy=false}
+}
+const showDbt=()=>{dUnl=true;dWatch();$("#dbt").classList.remove("hide");renderDbt();loadFly(false)};
 $("#dbtmode").onclick=()=>{
   if(dUnl)return showDbt();
   let h="";try{h=localStorage.getItem("dbtpin")||""}catch(e){}
@@ -1144,6 +1163,7 @@ $("#dbtmode").onclick=()=>{
   };
 };
 $("#dback").onclick=()=>{$("#dbt").classList.add("hide");dUnl=false};
+$("#dfly").onclick=()=>loadFly(true);
 $("#dq").oninput=renderDbt;$("#dmin").oninput=renderDbt;
 $("#dflt").onclick=e=>{const b=e.target.closest("button");if(!b)return;dFlt=b.dataset.f;renderDbt()};
 $("#dimp").onclick=()=>{
