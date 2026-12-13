@@ -591,6 +591,25 @@ function sk(s){
 let catLvl=0;
 function setCat(a,lvl){if(lvl<catLvl)return;catLvl=lvl;CAT=a.map(x=>{const l=String(x[0]).toLowerCase();return{n:x[0],p:x[1],k:x[2],l,w:l.split(/[\s\-\/]+/),s:sk(x[0])}})}
 fetch("catalog.json").then(r=>r.json()).then(a=>setCat(a,1)).catch(()=>{});
+/* ===== barcodes (international) ===== */
+let BC=null,BCL=[],CATN=null;
+function loadBC(){
+  if(BC)return;BC=new Map();
+  fetch("barcodes.txt").then(r=>r.text()).then(t=>{
+    for(const ln of t.split("\n")){const i=ln.indexOf("\t");if(i>0){const b=ln.slice(0,i);BC.set(b,ln.slice(i+1));BCL.push(b)}}
+  }).catch(()=>{BC=null});
+}
+setTimeout(loadBC,1500);
+function bcSuggest(d){
+  if(!BC||!BC.size)return[];
+  if(!CATN||CATN.size!==CAT.length){CATN=new Map();CAT.forEach(c=>CATN.set(c.l,c))}
+  const mk=b=>{const n=BC.get(b),c=CATN.get(String(n).toLowerCase());return{n,p:c?c.p:null,k:c?c.k:null,b}};
+  const r=[];
+  if(BC.has(d))r.push(mk(d));
+  else if(d.length>=7)for(const b of BCL){if(b.startsWith(d)||(d.length>=9&&b.endsWith(d))){r.push(mk(b));if(r.length>=8)break}}
+  return r;
+}
+
 async function loadCat(){
   try{
     const m=await getDoc(doc(db,"catalog","meta"));
@@ -607,7 +626,10 @@ async function loadCat(){
   }catch(e){}
 }
 function suggest(q){
-  q=q.trim().toLowerCase();if(q.length<2||!CAT.length)return[];
+  q=q.trim().toLowerCase();
+  const dq=q.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
+  if(/^\d{6,}$/.test(dq)){loadBC();return bcSuggest(dq)}
+  if(q.length<2||!CAT.length)return[];
   const qs=sk(q),r=[];
   for(const c of CAT){
     let sc=99;
@@ -632,11 +654,32 @@ function attachSuggest(inp,onpick){
   inp.addEventListener("input",draw);
 }
 
+async function scanBC(cb){
+  const ov=document.createElement("div");
+  ov.style.cssText="position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column";
+  ov.innerHTML='<video playsinline muted style="flex:1;width:100%;object-fit:cover"></video><button type="button" style="padding:16px;font-size:18px;border:0;background:#fff">إلغاء</button>';
+  document.body.appendChild(ov);
+  const v=ov.querySelector("video");let st=null,live=true;
+  const stop=()=>{live=false;try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}ov.remove()};
+  ov.querySelector("button").onclick=stop;
+  try{
+    st=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    v.srcObject=st;await v.play();
+    const det=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128"]});
+    const tick=async()=>{
+      if(!live)return;
+      try{const r=await det.detect(v);if(r.length&&r[0].rawValue){const c=r[0].rawValue;stop();cb(c);return}}catch(e){}
+      setTimeout(tick,200);
+    };
+    tick();
+  }catch(e){stop();say("مقدرتش أفتح الكاميرا")}
+}
 function openAdd(pre={}){
   let kd=pre.kind==="customer"?"customer":pre.kind==="cosmo"?"cosmo":"stock";
   open(`<h2>صنف ناقص</h2>
   <div class="seg" id="kd"><button data-k="stock" aria-pressed="${kd==="stock"}">📦 نقص مخزن</button><button data-k="customer" aria-pressed="${kd==="customer"}">👤 طلب عميل</button><button data-k="cosmo" aria-pressed="${kd==="cosmo"}">🧴 تجميل</button></div>
   <div class="row"><input class="in" id="n" placeholder="اسم الصنف" autocomplete="off" value="${esc(pre.name||"")}"><input class="in" id="k" type="number" min="1" value="1" inputmode="numeric"></div>
+  ${("BarcodeDetector" in window)?'<button type="button" class="a" id="scan">📷 مسح باركود الصنف</button>':""}
   <div id="dup"></div>
   <div id="cf" class="${kd==="customer"?"":"hide"}" style="display:grid;gap:10px"><input class="in" id="cu" placeholder="اسم العميل">
   <input class="in" id="ph" type="tel" placeholder="رقم العميل" dir="ltr" value="${esc(pre.phone||"")}"></div>
@@ -648,6 +691,9 @@ function openAdd(pre={}){
   $("#kd").onclick=e=>{const b=e.target.closest("button");if(!b)return;kd=b.dataset.k;[...$("#kd").children].forEach(x=>x.setAttribute("aria-pressed",x===b));$("#cf").classList.toggle("hide",kd!=="customer")};
   $("#n").focus();
   attachSuggest($("#n"),()=>$("#k").focus());
+  loadBC();
+  $("#n").addEventListener("keydown",e=>{if(e.key!=="Enter")return;const v=$("#n").value.trim();if(/^\d{6,}$/.test(v)){const L=bcSuggest(v);if(L.length){e.preventDefault();$("#n").value=L[0].n;$("#n").dispatchEvent(new Event("input"));$("#k").focus()}}});
+  if($("#scan"))$("#scan").onclick=()=>scanBC(code=>{$("#n").value=code;$("#n").dispatchEvent(new Event("input"));const L=bcSuggest(code);if(L.length){$("#n").value=L[0].n;$("#n").dispatchEvent(new Event("input"));$("#k").focus()}else say("الباركود "+code+" مش موجود في القائمة")});
   $("#n").oninput=()=>{
     const v=norm($("#n").value),d=v.length>1&&items.find(i=>(i.status==="needed"||i.status==="ordered")&&norm(i.name)===v);
     $("#dup").innerHTML=d?`<div class="warn">⚠️ «${esc(d.name)}» ${d.status==="ordered"?"اتطلب بالفعل بواسطة "+esc(d.orderedBy||"زميل"):"مسجّل بالفعل"} — متضيفوش تاني.</div>`:"";
