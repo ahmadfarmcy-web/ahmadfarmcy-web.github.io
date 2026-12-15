@@ -1255,7 +1255,7 @@ $("#dday").onclick=()=>{
     open(`<h2>إضافة رقم</h2><div class="meta">${esc(g.name)}</div><input class="in" id="dpn" type="tel" inputmode="tel" placeholder="01xxxxxxxxx" style="direction:ltr"><button class="btn" id="dps">حفظ</button><button class="a" id="dpc">إلغاء</button>`);
     $("#dpc").onclick=()=>$("#dday").onclick();
     $("#dps").onclick=()=>{const {phone}=splitCust($("#dpn").value);if(!phone){say("الرقم مش صحيح (لازم 11 رقم يبدأ بـ 01)");return}
-      PH["n:"+g.key]=phone;dset("dbtph",PH);setDoc(dRef(),{ph:{["n:"+g.key]:phone}},{merge:true}).catch(()=>{});$("#dday").onclick()};
+      PH["n:"+g.key]=phone;if(g.id)PH[g.id]=phone;dset("dbtph",PH);setDoc(dRef(),{ph:{["n:"+g.key]:phone,...(g.id?{[g.id]:phone}:{})}},{merge:true}).catch(()=>{});$("#dday").onclick()};
   };
 };
 let dUnl=false,dSub=null,dFromRemote=false;
