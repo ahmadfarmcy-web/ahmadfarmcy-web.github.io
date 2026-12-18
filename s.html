@@ -53,7 +53,7 @@ else{
   const SAY={TAB:"tablets",TABS:"tablets",TABLET:"tablet",TABLETS:"tablets",CAP:"capsules",CAPS:"capsules",CAPSULES:"capsules",AMP:"ampoules",AMPS:"ampoules",AMPOULES:"ampoules",SYP:"syrup",SUSP:"suspension",SUPP:"suppositories",INJ:"injection",DRPS:"drops",DP:"drops",MG:"mg",MCG:"mcg",ML:"ml",GM:"gram",GEL:"gel",CR:"C R",SR:"S R",XR:"X R",ER:"E R",FC:"film coated"};
   function cleanSay(n){
     let t=String(n||"").replace(/[._\/\-+]+/g," ").replace(/(\d)([A-Za-z])/g,"$1 $2").replace(/([A-Za-z])(\d)/g,"$1 $2");
-    t=t.split(/\s+/).map(w=>SAY[w.toUpperCase()]||w).join(" ");
+    t=t.split(/\s+/).map(w=>SAY[w.toUpperCase()]||(/^[A-Za-z]+$/.test(w)?w.toLowerCase():w)).join(" ");
     return t.replace(/\s+/g," ").trim();
   }
   function utter(txt,lang,rate){const u=new SpeechSynthesisUtterance(txt);u.lang=lang;u.rate=rate||.85;return u}
