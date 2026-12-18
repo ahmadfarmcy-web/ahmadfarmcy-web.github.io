@@ -20,11 +20,15 @@ button{flex:1;border:2px solid var(--line);background:#fff;border-radius:10px;pa
 button.y.on{background:var(--ok);border-color:var(--ok);color:#fff}button.n.on{background:var(--bad);border-color:var(--bad);color:#fff}
 .sect{margin:18px 4px 8px;font-size:14px;color:var(--mute)}
 .msg{text-align:center;padding:40px 16px;color:var(--mute)}
+.top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.spk{flex:none;width:44px;height:44px;padding:0;font-size:20px;border-radius:50%;border:2px solid var(--line);background:#fff}
+.spk.on{background:var(--brand);border-color:var(--brand)}
+.ra{margin-top:8px;flex:none;width:auto;padding:8px 14px;font-size:14px;background:#fff;color:var(--brand);border:0;border-radius:20px}
 .done{position:fixed;bottom:0;inset-inline:0;background:#fff;border-top:1px solid var(--line);padding:10px 14px;text-align:center;font-weight:700;color:var(--ok)}
 </style>
 </head>
 <body>
-<header><h1 id="t">طلبية صيدلية أحمد نبيه</h1><p id="p">جارٍ التحميل…</p><div class="bar"><i id="b"></i></div></header>
+<header><h1 id="t">طلبية صيدلية أحمد نبيه</h1><p id="p">جارٍ التحميل…</p><button class="ra" id="ra" hidden>🔊 اقرأ الأصناف بصوت</button><div class="bar"><i id="b"></i></div></header>
 <main id="m"><div class="msg">جارٍ التحميل…</div></main>
 <div class="done" id="d" hidden>✅ تم الرد على كل الأصناف، شكرًا لحضرتكم</div>
 <script type="module">
@@ -44,6 +48,38 @@ const tok=new URLSearchParams(location.search).get("o");
 if(!tok){$("#m").innerHTML='<div class="msg">اللينك غير صحيح.</div>'}
 else{
   const db=getFirestore(initializeApp(firebaseConfig)),ref=doc(db,"orders",tok);
+  /* ===== نطق اسم الصنف بصوت (من المتصفح، من غير إنترنت إضافي) ===== */
+  const CAN_SPEAK="speechSynthesis" in window&&"SpeechSynthesisUtterance" in window;
+  const SAY={TAB:"tablets",TABS:"tablets",TABLET:"tablet",TABLETS:"tablets",CAP:"capsules",CAPS:"capsules",CAPSULES:"capsules",AMP:"ampoules",AMPS:"ampoules",AMPOULES:"ampoules",SYP:"syrup",SUSP:"suspension",SUPP:"suppositories",INJ:"injection",DRPS:"drops",DP:"drops",MG:"mg",MCG:"mcg",ML:"ml",GM:"gram",GEL:"gel",CR:"C R",SR:"S R",XR:"X R",ER:"E R",FC:"film coated"};
+  function cleanSay(n){
+    let t=String(n||"").replace(/[._\/\-+]+/g," ").replace(/(\d)([A-Za-z])/g,"$1 $2").replace(/([A-Za-z])(\d)/g,"$1 $2");
+    t=t.split(/\s+/).map(w=>SAY[w.toUpperCase()]||w).join(" ");
+    return t.replace(/\s+/g," ").trim();
+  }
+  function utter(txt,lang,rate){const u=new SpeechSynthesisUtterance(txt);u.lang=lang;u.rate=rate||.85;return u}
+  function speakName(x,after){
+    const latin=/[A-Za-z]/.test(x.name||"");
+    const u=utter(latin?cleanSay(x.name):String(x.name||""),latin?"en-US":"ar-EG");
+    if(after)u.onend=after;speechSynthesis.speak(u);return u;
+  }
+  let reading=false;
+  function stopAll(){reading=false;try{speechSynthesis.cancel()}catch(e){}const r=$("#ra");if(r)r.textContent="🔊 اقرأ الأصناف بصوت";document.querySelectorAll(".spk.on").forEach(b=>b.classList.remove("on"))}
+  function readAll(){
+    const todo=items.filter(x=>x.s!=="yes");if(!todo.length)return;
+    reading=true;$("#ra").textContent="⏹ إيقاف القراءة";
+    let k=0;
+    const next=()=>{
+      if(!reading||k>=todo.length){stopAll();return}
+      const x=todo[k++];
+      speakName(x,()=>{
+        const q=+x.qty||1;
+        if(!reading){return}
+        const u=utter("الكمية "+q,"ar-EG",.95);u.onend=()=>setTimeout(next,500);speechSynthesis.speak(u);
+      });
+    };
+    speechSynthesis.cancel();next();
+  }
+  if(CAN_SPEAK){$("#ra").hidden=false;$("#ra").onclick=()=>{reading?stopAll():readAll()}}
   let items=[];
   onSnapshot(ref,snap=>{
     if(!snap.exists()){$("#m").innerHTML='<div class="msg">الطلبية غير موجودة أو انتهت.</div>';$("#p").textContent="";return}
@@ -54,7 +90,7 @@ else{
   },e=>{$("#m").innerHTML='<div class="msg">تعذّر فتح الطلبية ('+esc(e.code||"")+').</div>'});
   function render(){
     const row=(x,i)=>`<div class="row ${x.s==="yes"?"yes":""}">
-      <div class="nm">${x.urgent?"🔥 ":""}${esc(x.name)}<small>الكمية: ${esc(x.qty||1)}</small></div>
+      <div class="top"><div class="nm">${x.urgent?"🔥 ":""}${esc(x.name)}<small>الكمية: ${esc(x.qty||1)}</small></div>${CAN_SPEAK?`<button class="spk" data-sp="${i}" aria-label="انطق اسم الصنف">🔊</button>`:""}</div>
       <div class="btns"><button class="y ${x.s==="yes"?"on":""}" data-i="${i}" data-v="yes">${x.s==="yes"?"✔ موجود (اضغط للتراجع)":"✔ موجود"}</button></div></div>`;
     const todo=[],done=[];
     items.forEach((x,i)=>(x.s==="yes"?done:todo).push(row(x,i)));
@@ -65,6 +101,8 @@ else{
     $("#d").hidden=!n;
   }
   $("#m").onclick=async e=>{
+    const sp=e.target.closest("button[data-sp]");
+    if(sp){stopAll();const x=items[+sp.dataset.sp];if(x){sp.classList.add("on");const u=speakName(x);u.onend=()=>sp.classList.remove("on")}return}
     const b=e.target.closest("button[data-i]");if(!b)return;
     const i=+b.dataset.i,v=b.dataset.v,next=items.map((x,k)=>k===i?{...x,s:x.s===v?"":v}:x);
     items=next;render();
