@@ -56,10 +56,28 @@ else{
     t=t.split(/\s+/).map(w=>SAY[w.toUpperCase()]||(/^[A-Za-z]+$/.test(w)?w.toLowerCase():w)).join(" ");
     return t.replace(/\s+/g," ").trim();
   }
+  const AR_WORD={tablets:"أقراص",ampoules:"أمبولات",capsules:"كبسولات",syrup:"شراب",suspension:"سوسبنشن",suppositories:"لبوس",injection:"حقن",drops:"نقط",mg:"مللي جرام",mcg:"ميكروجرام",ml:"مل",gram:"جرام",film:"فيلم",coated:"كوتد"};
+  function toAr(w){
+    let x=w.toLowerCase();if(AR_WORD[x])return AR_WORD[x];
+    const R=[["tch","تش"],["sch","سك"],["ph","ف"],["sh","ش"],["ch","تش"],["kh","خ"],["th","ث"],["ck","ك"],["qu","كو"],["oo","و"],["ee","ي"],["ou","و"],["ai","ي"],["ay","ي"],["ea","ي"],["au","و"],["ow","او"],["gh","غ"],["ci","سي"],["ce","سي"],["cy","سي"],["gi","جي"],["ge","جي"],["gy","جي"]];
+    const L={a:"ا",b:"ب",c:"ك",d:"د",e:"ي",f:"ف",g:"ج",h:"ه",i:"ي",j:"ج",k:"ك",l:"ل",m:"م",n:"ن",o:"و",p:"ب",q:"ك",r:"ر",s:"س",t:"ت",u:"و",v:"ف",w:"و",x:"كس",y:"ي",z:"ز"};
+    let o="",i=0;
+    while(i<x.length){
+      let hit=false;
+      for(const [k,v] of R){if(x.startsWith(k,i)){o+=v;i+=k.length;hit=true;break}}
+      if(hit)continue;
+      const c=x[i];
+      if(c==="e"&&i===x.length-1&&x.length>3){i++;continue}
+      if(i>0&&x[i-1]===c&&!"aeiou".includes(c)){i++;continue}
+      o+=L[c]||c;i++;
+    }
+    return o.replace(/ي+/g,"ي").replace(/و+/g,"و").replace(/ا+/g,"ا");
+  }
+  function arAccent(t){return t.split(/\s+/).map(w=>/^[a-z]+$/.test(w)?toAr(w):w).join(" ")}
   function utter(txt,lang,rate){const u=new SpeechSynthesisUtterance(txt);u.lang=lang;u.rate=rate||.85;return u}
   function speakName(x,after){
     const latin=/[A-Za-z]/.test(x.name||"");
-    const u=utter(latin?cleanSay(x.name):String(x.name||""),latin?"en-US":"ar-EG");
+    const u=utter(latin?arAccent(cleanSay(x.name)):String(x.name||""),"ar-EG");
     if(after)u.onend=after;speechSynthesis.speak(u);return u;
   }
   let reading=false;
