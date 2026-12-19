@@ -1071,12 +1071,22 @@ function importSheet(){
       const m=recent.get(k);
       const sv=a2e(c[3]||"").trim();if(m)hold.push({r,m,stock:sv===""?null:sv});else go.push(r);
     }
-    const finish=(extra)=>{
+    const finish=async(extra)=>{
       const all=go.concat(extra);
-      all.forEach(r=>put(r).catch(wfail));
-      close();
       const sk=skipped+(hold.length-extra.length);
-      say(`اتضاف ${all.length} صنف${sk?`، وتخطيت ${sk} (مكرر أو اتطلب/وصل قبل كده)`:""}`);
+      if(!all.length){close();say("مفيش أصناف جديدة تتضاف"+(sk?` (تخطيت ${sk})`:""));return}
+      close();say(`جاري إضافة ${all.length} صنف دفعة واحدة...`);
+      const ids=[];
+      try{
+        for(let n=0;n<all.length;n+=400){
+          const b=writeBatch(db);
+          all.slice(n,n+400).forEach(r=>{const ref=doc(collection(db,"items"));ids.push(ref.id);b.set(ref,{customer:"",phone:"",note:"",kind:"stock",...r,status:"needed",by:me.name,shift:me.shift,ts:serverTimestamp()})});
+          await b.commit();
+        }
+      }catch(err){wfail(err);return}
+      open(`<h2>✅ اتضاف ${ids.length} صنف</h2><p class="meta">${sk?`تخطيت ${sk} (مكرر أو اتطلب/وصل قبل كده). `:""}لو الملف غلط أو رفعته بالغلط، تقدر تتراجع وتمسح اللي اتضاف دلوقتي.</p><button class="btn" id="iok">تمام</button><button class="btn" id="iundo" style="background:var(--bad)">↩ تراجع — احذف الـ ${ids.length} اللي اتضافوا</button>`);
+      $("#iok").onclick=close;
+      $("#iundo").onclick=async()=>{close();say("جاري الحذف...");try{for(let n=0;n<ids.length;n+=400){const b=writeBatch(db);ids.slice(n,n+400).forEach(id=>b.delete(doc(db,"items",id)));await b.commit()}say("↩ اتحذف "+ids.length+" صنف")}catch(err){wfail(err)}};
     };
     if(!hold.length)return finish([]);
     const dl=t=>{const a=bdAge(t);return a===0?"النهارده":a===1?"أمس":a===2?"أول أمس":new Date(t).toLocaleDateString("ar-EG")};
@@ -1112,7 +1122,7 @@ function bulkDelete(){
     const b=bt[+btn.dataset.bk];
     open(`<h2>تأكيد الحذف</h2><p class="meta">هتحذف <b>${b.it.length}</b> صنف نهائيًا ومينفعش يترجعوا.</p><button class="btn" id="bdy" style="background:var(--bad)">🗑 أيوه، احذف الدفعة</button><button class="a" id="bdn">إلغاء</button>`);
     $("#bdn").onclick=bulkDelete;
-    $("#bdy").onclick=async()=>{try{await Promise.all(b.it.map(x=>deleteDoc(doc(db,"items",x.id))));close();say("اتحذف "+b.it.length+" صنف")}catch(err){wfail(err)}};
+    $("#bdy").onclick=async()=>{close();say("جاري الحذف...");try{for(let n=0;n<b.it.length;n+=400){const w=writeBatch(db);b.it.slice(n,n+400).forEach(x=>w.delete(doc(db,"items",x.id)));await w.commit()}say("اتحذف "+b.it.length+" صنف")}catch(err){wfail(err)}};
   });
 }
 $("#oimp").onclick=importSheet;
