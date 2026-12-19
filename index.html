@@ -1004,19 +1004,19 @@ function importSheet(){
         const wb=XLSX.read(await f.arrayBuffer(),{type:"array"});
         const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:""});
         const NUM=v=>{const t=a2e(String(v)).trim().replace(/,/g,"");return /^\d+(\.\d+)?$/.test(t)?parseFloat(t):null};
-        let ni=-1,qi=-1,pi=-1,st=0;
+        let ni=-1,qi=-1,pi=-1,si=-1,st=0;
         for(let k=0;k<Math.min(rows.length,10)&&ni<0;k++){
           const r=rows[k].map(x=>String(x).trim());
           const a=r.findIndex(x=>/^(الصنف|اسم الصنف|اسم|الاسم|البيان|name|item)/i.test(x));
-          if(a>=0){ni=a;qi=r.findIndex(x=>/(كمية|الكمية|العدد|عدد|الرصيد المطلوب|المطلوب|qty|quantity)/i.test(x));pi=r.findIndex(x=>/(سعر|السعر|التكلفة|price|cost)/i.test(x));st=k+1}
+          if(a>=0){ni=a;qi=r.findIndex(x=>/(كمية|الكمية|العدد|عدد|الرصيد المطلوب|المطلوب|qty|quantity)/i.test(x));pi=r.findIndex(x=>/(سعر|السعر|التكلفة|price|cost)/i.test(x));si=r.findIndex(x=>/^(الموجود|الرصيد|رصيد|stock|balance)/i.test(x));st=k+1}
         }
         const out=[];
         for(const r of rows.slice(st)){
-          let n=ni,q=qi,pr=pi;
+          let n=ni,q=qi,pr=pi,sc=si;
           if(n<0){n=r.findIndex(x=>String(x).trim()&&NUM(x)===null);if(n<0)continue;q=r.findIndex((x,j)=>j>n&&NUM(x)!==null);pr=q<0?-1:r.findIndex((x,j)=>j>q&&NUM(x)!==null)}
           const nm=String(r[n]||"").trim();if(!nm)continue;
           const qv=q>=0?NUM(r[q]):null;
-          const pv=pr>=0?NUM(r[pr]):null;out.push(nm+"\t"+(qv&&qv>0?Math.round(qv):"")+"\t"+(pv&&pv>0?pv:""));
+          const pv=pr>=0?NUM(r[pr]):null;const sv=sc>=0?NUM(r[sc]):null;out.push(nm+"\t"+(qv&&qv>0?Math.round(qv):"")+"\t"+(pv&&pv>0?pv:"")+"\t"+(sv!==null?sv:""));
         }
         $("#xt").value=out.join("\n");
       }else $("#xt").value=await f.text();
@@ -1042,7 +1042,7 @@ function importSheet(){
       seen.add(k);
       const r={name:nm,qty:parseInt(a2e(c[1]||""))||1,kind,...(parseFloat(a2e(c[2]||""))>0?{price:parseFloat(a2e(c[2]))}:{})};
       const m=recent.get(k);
-      if(m)hold.push({r,m});else go.push(r);
+      const sv=a2e(c[3]||"").trim();if(m)hold.push({r,m,stock:sv===""?null:sv});else go.push(r);
     }
     const finish=(extra)=>{
       const all=go.concat(extra);
@@ -1058,9 +1058,9 @@ function importSheet(){
       return `وصل ${dl(m.t)}${m.it.supplier?" من "+esc(m.it.supplier):""} • كمية ${+m.it.qty||1}`;
     };
     open(`<h2>أصناف اتطلبت قبل كده</h2>
-    <p class="meta">${hold.length} صنف في التقرير الجديد اتطلبوا أو وصلوا قريب (غالباً فواتيرهم لسه ما اتسجلتش على جهاز الصيدلية). المعلّم عليهم <b>هيتخطوا</b>. شيل العلامة عن اللي عاوز تسجّله نقص برضو.</p>
+    <p class="meta">${hold.length} صنف في التقرير الجديد اتطلبوا أو وصلوا قريب (غالباً فواتيرهم لسه ما اتسجلتش على جهاز الصيدلية). المعلّم عليهم <b>هيتخطوا</b> (الـ«اتطلب» معلّمة، والـ«وصل» مش معلّمة عشان تتسجل لو خلص تاني). شيل العلامة عن اللي عاوز تسجّله نقص برضو.</p>
     <div style="display:flex;gap:8px;margin:6px 0"><button class="a" id="hall" style="flex:1">تخطي الكل</button><button class="a" id="hnone" style="flex:1">استيراد الكل</button></div>
-    <div style="max-height:48vh;overflow:auto">${hold.map((h,k)=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #0002"><input type="checkbox" data-h="${k}" checked style="width:22px;height:22px;flex:none;margin-top:3px"><span><b>${esc(h.r.name)}</b><br><span class="meta">في التقرير: ${h.r.qty} • ${stt(h.m)}</span></span></label>`).join("")}</div>
+    <div style="max-height:48vh;overflow:auto">${hold.map((h,k)=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #0002"><input type="checkbox" data-h="${k}"${h.m.st==="arrived"?"":" checked"} style="width:22px;height:22px;flex:none;margin-top:3px"><span><b>${esc(h.r.name)}</b><br><span class="meta">في التقرير: ${h.r.qty}${h.stock!==null&&h.stock!==undefined?" • الموجود: "+esc(h.stock):""} • ${stt(h.m)}</span></span></label>`).join("")}</div>
     <button class="btn" id="hok">تأكيد الاستيراد</button><button class="a" id="hx">إلغاء (ماستوردش حاجة)</button>`);
     $("#hx").onclick=close;
     const boxes=()=>[...document.querySelectorAll("input[data-h]")];
