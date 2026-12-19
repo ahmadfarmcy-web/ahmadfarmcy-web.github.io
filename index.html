@@ -77,6 +77,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
 .tabs{grid-column:1/-1;order:4}#kindf{grid-column:span 6;order:5}#dayf{grid-column:span 6;order:6}
 .chips,.oq,#okf,#odf,.ordb{max-width:960px;margin-inline:auto;width:100%}
 }
+@media(max-width:899px){.tools{grid-template-columns:1fr 1fr;gap:8px}.tools>*{grid-column:1/-1}.tools>#rcvmode,.tools>#dbtmode,.tools>#olgmode,.tools>#vfmode,.tools>#attmode,.tools>#salmode{grid-column:auto;padding:12px 6px;font-size:14px;line-height:1.35}.tools>#ordmode{padding:14px 16px}}
 .ord{position:fixed;inset:0;background:var(--paper);z-index:15;overflow:auto;padding-top:env(safe-area-inset-top)}
 .ordh{display:flex;gap:10px;align-items:center;padding:12px 16px;background:var(--ink);color:#fff;position:sticky;top:0;z-index:2;font-size:18px}
 .ordh .a{background:rgba(255,255,255,.15);color:#fff;border:0}
