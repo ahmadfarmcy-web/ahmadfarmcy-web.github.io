@@ -371,7 +371,7 @@ function render(){renderOrd();
   else{list=src[tab].slice();
     if(tab!=="archive"&&tab!=="nf"&&tab!=="ret"&&dayf!=="all")list=list.filter(i=>ageOf(i)===+dayf);
     list.sort((x,y)=>U(y)-U(x)||msOf(y)-msOf(x));
-    if(tab==="needed"&&grpForm)list.sort((x,y)=>FORMO[x.form||formOf(x.name)]-FORMO[y.form||formOf(y.name)]||(+y.avg||0)-(+x.avg||0)||msOf(y)-msOf(x));
+    if(tab==="needed"&&grpForm&&!q)list.sort((x,y)=>U(y)-U(x)||Math.min(ageOf(x),3)-Math.min(ageOf(y),3)||FORMO[x.form||formOf(x.name)]-FORMO[y.form||formOf(y.name)]||(+y.avg||0)-(+x.avg||0)||msOf(y)-msOf(x));
     if(tab==="arrived")list.sort((x,y)=>gD(y)-gD(x)||gK(x).localeCompare(gK(y),"ar")||msOf(y)-msOf(x));
     if(tab==="ordered")list.sort((x,y)=>(x.supplier||"\uffff").localeCompare(y.supplier||"\uffff","ar")||isLate(y)-isLate(x)||msOf(y)-msOf(x));
     if(tab==="ret")list.sort((x,y)=>(x.retState==="done"?1:0)-(y.retState==="done"?1:0)||msOf(y)-msOf(x))}
@@ -398,21 +398,23 @@ function render(){renderOrd();
   const lateN=!q&&tab==="ordered"?src.ordered.filter(isLate).length:0;
   const staleN=!q&&tab==="ordered"?src.ordered.filter(isStale).length:0;
   const lateTop=(lateN?`<div class="latebar">⏰ ${lateN} صنف اتطلب من يوم لـ 7 أيام ولسه ما وصلش — كلّم المورد أو رجّعه لمسجّل لو مش جاي</div>`:"")+(staleN?`<div class="latebar" style="background:#f1f5f4;color:#4b635e;border-color:#c5d3cf">🗂 ${staleN} صنف اتطلب من أكتر من 7 أيام — طلبيات قديمة، راجعها أو أرشفها (مش محسوبة متأخرة)</div>`:"");
-  const formTop=!q&&tab==="needed"?`<button class="a${grpForm?" g":""}" data-grpform="1" style="font-weight:700">${grpForm?"✅ مقسّم حسب الشكل الدوائي (اضغط للرجوع للأيام)":"💊 قسّم حسب الشكل الدوائي (أقراص / أشربة / لبوس / حقن…)"}</button>`:"";
+  const formTop=!q&&tab==="needed"?`<button class="a${grpForm?" g":""}" data-grpform="1" style="font-weight:700">${grpForm?"✅ داخل كل يوم مقسّم حسب الشكل الدوائي — اضغط لإلغاء التقسيم":"💊 قسّم حسب الشكل الدوائي (أقراص / أشربة / لبوس / حقن…)"}</button>`:"";
   const ordTop=formTop+cleanTop+lateTop+Object.keys(supG).map(k=>`<button class="btn big" data-bulkarr="${esc(k)}" style="background:var(--ok)">✅ تم وصول طلبية ${esc(k)} (${supG[k]} صنف)</button>`).join("");
   if(!list.length&&!oldBtn){L.innerHTML=ordTop+`<div class="empty">${q?"مفيش نتيجة للبحث ده.<br>جرّب اسم الصنف أو اسم العميل أو جزء من رقم تليفونه.":tab==="archive"?"الأرشيف فاضي.<br>الصنف بيتنقل هنا لما يتسلّم للعميل أو لما تضغط «🗄 أرشفة».":tab==="ret"?"مفيش مرتجعات.<br>لو صنف مكتوب في الفاتورة وما وصلش، أو وصل وفيه مشكلة، اضغط «مرتجع» عليه.":tab==="nf"?"مفيش أصناف مش لاقيينها.<br>لو عميل طلب صنف وملقيناهوش، اضغط «❌ مش لاقيينه» على الصنف.":dayf!=="all"?"مفيش أصناف في اليوم ده.":tab==="needed"?"مفيش نواقص دلوقتي.<br>اضغط «+ صنف ناقص» عشان تضيف.":"مفيش أصناف هنا."}</div>`;return}
   const lk=q+"|"+tab;if(lk!==LK){LK=lk;LIM=60}
   const capOn=q||tab==="archive",totalN=list.length;
   if(capOn&&list.length>LIM)list=list.slice(0,LIM);
   const moreBtn=capOn&&totalN>list.length?`<button class="a fold" data-more="1">▼ عرض المزيد (${totalN-list.length} فاضلين)</button>`:"";
-  let last="";
+  let last="",lastFk="";
   const srTop=q?`<div class="meta" style="margin:4px 2px 0">🔎 ${totalN} نتيجة في كل المراحل</div>`:"";
   const retTop=!q&&tab==="ret"&&items.some(i=>i.retState==="pending")?`<button class="btn big" data-sendret="1" style="background:var(--ord)">📤 رسالة مرتجعات لشركة</button>`:"";
   L.innerHTML=srTop+retTop+ordTop+list.map(i=>{
-    const ag=ageOf(i),lb=q?SN[stg(i)]:tab==="ret"?(i.retState==="done"?"✅ تم عمل مرتجع":"↩ لازم يتعمل مرتجع"):tab==="needed"&&grpForm?FORMN[i.form||formOf(i.name)]:tab==="ordered"?"📦 "+esc(i.supplier||"بدون شركة"):tab==="arrived"?"📦 "+esc(i.supplier||"بدون شركة")+" • "+new Date(gD(i)+432e5).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"})+(i.invoiceNo?" • فاتورة "+esc(i.invoiceNo):"")+"\u0000"+gK(i):U(i)?"🔥 مستعجل":tab==="archive"?dateTxt(i).split(" ").slice(0,-1).join(" "):ag<=0?"النهاردة":ag===1?"أمس":ag===2?"أول أمس":(tab==="arrived"?"أقدم":"أقدم — لسه مستني");
+    const ag=ageOf(i),lb=q?SN[stg(i)]:tab==="ret"?(i.retState==="done"?"✅ تم عمل مرتجع":"↩ لازم يتعمل مرتجع"):tab==="ordered"?"📦 "+esc(i.supplier||"بدون شركة"):tab==="arrived"?"📦 "+esc(i.supplier||"بدون شركة")+" • "+new Date(gD(i)+432e5).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"})+(i.invoiceNo?" • فاتورة "+esc(i.invoiceNo):"")+"\u0000"+gK(i):U(i)?"🔥 مستعجل":tab==="archive"?dateTxt(i).split(" ").slice(0,-1).join(" "):ag<=0?"النهاردة":ag===1?"أمس":ag===2?"أول أمس":(tab==="arrived"?"أقدم":"أقدم — لسه مستني");
     const lbP=String(lb).split("\u0000"),lbT=lbP[0],gKey=lbP[1]||"",gN=gKey&&window.GRP[gKey]?window.GRP[gKey].length:0;
     const gbtn=gKey&&gN&&!q?` <button class="a g" data-archord="${esc(gKey)}" style="margin-inline-start:8px">✅ تم الاستلام والرص — أرشفة الطلبية (${gN})</button>`:"";
-    const head=lb!==last?`<div class="sect${!q&&ag>1&&!U(i)&&tab!=="archive"&&tab!=="arrived"&&tab!=="ordered"&&!(tab==="needed"&&grpForm)?" old":""}">${lbT}${gbtn}</div>`:"";last=lb;
+    const fk=i.form||formOf(i.name),fm=tab==="needed"&&grpForm&&!q;
+    const head0=lb!==last?`<div class="sect${!q&&ag>1&&!U(i)&&tab!=="archive"&&tab!=="arrived"&&tab!=="ordered"?" old":""}">${lbT}${gbtn}</div>`:"";
+    const head=head0+(fm&&(lb!==last||fk!==lastFk)?`<div class="sect" style="background:#e8f1ee;color:var(--ink);border-radius:8px;padding:5px 10px;margin-top:6px">${FORMN[fk]}</div>`:"");lastFk=fk;last=lb;
     const when=i.ts?.toDate?dShort(i.ts.toDate().getTime()):"";
     const isC=kindOf(i)==="customer",stage=stg(i);
     const dt=v=>{const m=tsMs(v);return m?dShort(m):""};
@@ -881,11 +883,12 @@ function renderOrd(){
   const q=norm($("#oq").value||"");
   const need=items.filter(i=>i.status==="needed"&&(!q||norm(i.name).includes(q))&&(okind==="all"||kindOf(i)===okind)&&(oday==="all"||bdAge(tmOf(i.ts)||Date.now())===+oday));
   const ok=need.filter(i=>!(i.unav||[]).includes(cur)).sort((x,y)=>(bdAge(tmOf(x.ts)||Date.now())-bdAge(tmOf(y.ts)||Date.now()))||((kindOf(y)==="customer"?1:0)-(kindOf(x)==="customer"?1:0))||((y.urgent?1:0)-(x.urgent?1:0))||((tmOf(y.ts)||Date.now())-(tmOf(x.ts)||Date.now()))),no=need.filter(i=>(i.unav||[]).includes(cur));
+  if(grpForm)ok.sort((x,y)=>(bdAge(tmOf(x.ts)||Date.now())-bdAge(tmOf(y.ts)||Date.now()))||FORMO[x.form||formOf(x.name)]-FORMO[y.form||formOf(y.name)]||(+y.avg||0)-(+x.avg||0)||((tmOf(y.ts)||0)-(tmOf(x.ts)||0)));
   const done=items.filter(i=>sess.has(i.id)&&i.status==="ordered");
   const nm=i=>{const bits=["الكمية "+esc(i.qty||1)];if(i.price)bits.push("سعر "+i.price);if(kindOf(i)==="customer"&&i.customer)bits.push("العميل: "+esc(i.customer));if(i.note)bits.push(esc(i.note));if((i.unav||[]).length&&!(i.unav||[]).includes(cur))bits.push("مش موجود عند "+esc(i.unav.join("، ")));return `<div class="onm">${i.urgent?"🔥 ":""}${kindOf(i)==="customer"?"👤 ":kindOf(i)==="cosmo"?"🧴 ":""}${esc(i.name)}${bits.length?`<small>${bits.join(" • ")}</small>`:""}</div>`};
-  let lastAge=null;
+  let lastAge=null,lastF=null;
   const dayLbl=a=>{const d=new Date(BD(Date.now())-a*864e5+432e5).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"});return (a<=0?"اليوم":a===1?"أمس":a===2?"أول أمس":"أقدم")+" — "+d};
-  let h=ok.map((i,ix)=>{const a=bdAge(tmOf(i.ts)||Date.now()),hd=(oday==="all"&&a!==lastAge)?`<div class="sect${a>1?" old":""}">${dayLbl(a)}</div>`:"";lastAge=a;
+  let h=`<button class="a${grpForm?" g":""}" data-o="grpf" style="font-weight:700;margin:6px 0">${grpForm?"✅ داخل كل يوم مقسّم حسب الشكل الدوائي — اضغط لإلغاء التقسيم":"💊 قسّم حسب الشكل الدوائي (أقراص / أشربة / لبوس / حقن…)"}</button>`+ok.map((i,ix)=>{const a=bdAge(tmOf(i.ts)||Date.now()),fk=i.form||formOf(i.name),hd0=(oday==="all"&&a!==lastAge)?`<div class="sect${a>1?" old":""}">${dayLbl(a)}</div>`:"";const hd=hd0+(grpForm&&(hd0||fk!==lastF)?`<div class="sect" style="background:#e8f1ee;color:var(--ink);border-radius:8px;padding:5px 10px">${FORMN[fk]}</div>`:"");lastAge=a;lastF=fk;
     return hd+`<div class="orow" data-id="${i.id}"><span class="sq">${ix+1}</span>${nm(i)}<input class="qn" type="text" inputmode="numeric" pattern="[0-9]*" dir="ltr" data-qn="1" value="${+i.qty||1}" aria-label="الكمية"><div class="acts"><button class="ob yes" data-o="yes" aria-label="تم الطلب">✔</button><button class="ob no" data-nox="1" aria-label="مش موجود عند الشركة (اضغط مطوّل)">✖</button><button class="ob del" data-del="1" aria-label="حذف الصنف">🗑</button></div></div>`}).join("");
   if(!ok.length)h+=`<div class="empty">${q?"مفيش صنف بالاسم ده.":"مفيش نواقص متبقية للطلب من "+esc(cur)+" 🎉"}</div>`;
   if(no.length)h+=`<div class="sect">مش موجود عند ${esc(cur)}</div>`+no.map(i=>`<div class="orow off" data-id="${i.id}">${nm(i)}<button class="a" data-o="undono">رجّعه</button></div>`).join("");
@@ -907,6 +910,7 @@ $("#chips").onclick=e=>{const b=e.target.closest("button");if(!b)return;
     $("#sok").onclick=()=>{const n=$("#sn").value.trim();if(!n)return;const S=sups();if(!S.includes(n))S.push(n);ls("sups",JSON.stringify(S));cur=n;ls("curSup",n);close();renderOrd()};return}
   cur=b.dataset.s;ls("curSup",cur);renderOrd()};
 $("#olist").onclick=async e=>{const b=e.target.closest("button[data-o]");if(!b)return;
+  if(b.dataset.o==="grpf"){grpForm=!grpForm;localStorage.setItem("grpform",grpForm?"1":"0");renderOrd();render();return}
   if(b.dataset.o==="send")return sendOrder();
   if(b.dataset.o==="link")return sendLink();
   const id=b.closest(".orow").dataset.id,it=items.find(x=>x.id===id),o=b.dataset.o,r=doc(db,"items",id);
