@@ -356,6 +356,7 @@ function render(){renderOrd();
   else{list=src[tab].slice();
     if(tab!=="archive"&&tab!=="nf"&&tab!=="ret"&&dayf!=="all")list=list.filter(i=>ageOf(i)===+dayf);
     list.sort((x,y)=>U(y)-U(x)||msOf(y)-msOf(x));
+    if(tab==="arrived")list.sort((x,y)=>gD(y)-gD(x)||gK(x).localeCompare(gK(y),"ar")||msOf(y)-msOf(x));
     if(tab==="ordered")list.sort((x,y)=>(x.supplier||"\uffff").localeCompare(y.supplier||"\uffff","ar")||isLate(y)-isLate(x)||msOf(y)-msOf(x));
     if(tab==="ret")list.sort((x,y)=>(x.retState==="done"?1:0)-(y.retState==="done"?1:0)||msOf(y)-msOf(x))}
   const canFold=(tab==="needed"||tab==="ordered")&&!q&&dayf==="all";
@@ -365,6 +366,8 @@ function render(){renderOrd();
   const oldBtn=oldAll.length?`<button class="a fold" data-fold="1">${showOld[tab]?"▲ إخفاء الأقدم":`▼ أقدم من يومين (${oldAll.length}) — اضغط للعرض`}</button>`:"";
   const L=$("#list");
   const supG={};if(!q&&tab==="ordered")src.ordered.forEach(i=>{const k=i.supplier||"بدون شركة";supG[k]=(supG[k]||0)+1});
+  const gT=i=>tsMs(i.arrivedAt)||msOf(i),gD=i=>BD(gT(i)),gK=i=>(i.supplier||"بدون شركة")+"|"+(i.invoiceNo||"")+"|"+gD(i);
+  const GRP={};src.arrived.forEach(i=>{if(kindOf(i)==="customer")return;(GRP[gK(i)]=GRP[gK(i)]||[]).push(i.id)});window.GRP=GRP;
   const DAYMS=864e5,nowT=Date.now();
   window.CLN={arrived:src.arrived.filter(i=>kindOf(i)!=="customer"&&nowT-(tsMs(i.arrivedAt)||msOf(i))>7*DAYMS).map(i=>i.id),
     needed:src.needed.filter(i=>kindOf(i)!=="customer"&&!i.urgent&&nowT-msOf(i)>15*DAYMS).map(i=>i.id)};
@@ -382,8 +385,10 @@ function render(){renderOrd();
   const srTop=q?`<div class="meta" style="margin:4px 2px 0">🔎 ${totalN} نتيجة في كل المراحل</div>`:"";
   const retTop=!q&&tab==="ret"&&items.some(i=>i.retState==="pending")?`<button class="btn big" data-sendret="1" style="background:var(--ord)">📤 رسالة مرتجعات لشركة</button>`:"";
   L.innerHTML=srTop+retTop+ordTop+list.map(i=>{
-    const ag=ageOf(i),lb=q?SN[stg(i)]:tab==="ret"?(i.retState==="done"?"✅ تم عمل مرتجع":"↩ لازم يتعمل مرتجع"):tab==="ordered"?"📦 "+esc(i.supplier||"بدون شركة"):U(i)?"🔥 مستعجل":tab==="archive"?dateTxt(i).split(" ").slice(0,-1).join(" "):ag<=0?"النهاردة":ag===1?"أمس":ag===2?"أول أمس":(tab==="arrived"?"أقدم":"أقدم — لسه مستني");
-    const head=lb!==last?`<div class="sect${!q&&ag>1&&!U(i)&&tab!=="archive"&&tab!=="arrived"&&tab!=="ordered"?" old":""}">${lb}</div>`:"";last=lb;
+    const ag=ageOf(i),lb=q?SN[stg(i)]:tab==="ret"?(i.retState==="done"?"✅ تم عمل مرتجع":"↩ لازم يتعمل مرتجع"):tab==="ordered"?"📦 "+esc(i.supplier||"بدون شركة"):tab==="arrived"?"📦 "+esc(i.supplier||"بدون شركة")+" • "+new Date(gD(i)+432e5).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"})+(i.invoiceNo?" • فاتورة "+esc(i.invoiceNo):"")+"\u0000"+gK(i):U(i)?"🔥 مستعجل":tab==="archive"?dateTxt(i).split(" ").slice(0,-1).join(" "):ag<=0?"النهاردة":ag===1?"أمس":ag===2?"أول أمس":(tab==="arrived"?"أقدم":"أقدم — لسه مستني");
+    const lbP=String(lb).split("\u0000"),lbT=lbP[0],gKey=lbP[1]||"",gN=gKey&&window.GRP[gKey]?window.GRP[gKey].length:0;
+    const gbtn=gKey&&gN&&!q?` <button class="a g" data-archord="${esc(gKey)}" style="margin-inline-start:8px">✅ تم الاستلام والرص — أرشفة الطلبية (${gN})</button>`:"";
+    const head=lb!==last?`<div class="sect${!q&&ag>1&&!U(i)&&tab!=="archive"&&tab!=="arrived"&&tab!=="ordered"?" old":""}">${lbT}${gbtn}</div>`:"";last=lb;
     const when=i.ts?.toDate?dShort(i.ts.toDate().getTime()):"";
     const isC=kindOf(i)==="customer",stage=stg(i);
     const dt=v=>{const m=tsMs(v);return m?dShort(m):""};
@@ -424,6 +429,11 @@ const tel=String(i.phone||"").replace(/[^\d+]/g,"");
 function waNum(p){let n=String(p).replace(/\D/g,"");if(n.startsWith("00"))n=n.slice(2);if(n.startsWith("0"))n="2"+n;return n}
 
 $("#list").onclick=async e=>{
+  const ao=e.target.closest("button[data-archord]");if(ao){const k=ao.dataset.archord,ids=(window.GRP||{})[k]||[];if(!ids.length)return;
+    open(`<h2>أرشفة الطلبية</h2><p class="meta">${esc(k.split("|")[0])}${k.split("|")[1]?" • فاتورة "+esc(k.split("|")[1]):""} — ${ids.length} صنف. اتأكد إنك استلمتها ورصّيتها. أصناف العملاء اللي لسه ما اتسلّمتش مش داخلة. بترجع من الأرشيف لو احتجت.</p><button class="btn" id="aok" style="background:var(--ok)">✅ تأكيد الأرشفة</button><button class="a" id="ano">إلغاء</button>`);
+    $("#ano").onclick=close;
+    $("#aok").onclick=async()=>{close();try{for(let n=0;n<ids.length;n+=400){const b=writeBatch(db);ids.slice(n,n+400).forEach(id=>b.update(doc(db,"items",id),{archived:true,archivedAt:serverTimestamp(),archivedBy:me.name}));await b.commit()}say("🗄 اتأرشفت الطلبية ("+ids.length+" صنف)")}catch(err){wfail(err)}};
+    return}
   const cb=e.target.closest("button[data-clean]");if(cb){const k=cb.dataset.clean,ids=(window.CLN||{})[k]||[];if(!ids.length)return;
     open(`<h2>أرشفة جماعية</h2><p class="meta">هيتأرشف ${ids.length} صنف ${k==="arrived"?"وصل من أكتر من 7 أيام (أصناف العملاء مش داخلة)":"مسجّل من أكتر من 15 يوم (المستعجل وأصناف العملاء مش داخلين)"}. مش بيتحذف حاجة، وتقدر ترجّعه من الأرشيف.</p><button class="btn" id="cok" style="background:var(--ok)">تأكيد الأرشفة</button><button class="a" id="cno">إلغاء</button>`);
     $("#cno").onclick=close;
