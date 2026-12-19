@@ -367,8 +367,8 @@ function render(){renderOrd();
   const supG={};if(!q&&tab==="ordered")src.ordered.forEach(i=>{const k=i.supplier||"بدون شركة";supG[k]=(supG[k]||0)+1});
   const DAYMS=864e5,nowT=Date.now();
   window.CLN={arrived:src.arrived.filter(i=>kindOf(i)!=="customer"&&nowT-(tsMs(i.arrivedAt)||msOf(i))>7*DAYMS).map(i=>i.id),
-    needed:src.needed.filter(i=>kindOf(i)!=="customer"&&!i.urgent&&nowT-msOf(i)>30*DAYMS).map(i=>i.id)};
-  const cleanTop=!q&&(tab==="arrived"||tab==="needed")&&window.CLN[tab].length?`<button class="btn big" data-clean="${tab}" style="background:#6b7c78">🗄 ${tab==="arrived"?"أرشفة اللي وصل من أكتر من 7 أيام":"أرشفة المسجّل من أكتر من 30 يوم"} (${window.CLN[tab].length} صنف)</button>`:"";
+    needed:src.needed.filter(i=>kindOf(i)!=="customer"&&!i.urgent&&nowT-msOf(i)>15*DAYMS).map(i=>i.id)};
+  const cleanTop=!q&&(tab==="arrived"||tab==="needed")&&window.CLN[tab].length?`<button class="btn big" data-clean="${tab}" style="background:#6b7c78">🗄 ${tab==="arrived"?"أرشفة اللي وصل من أكتر من 7 أيام":"أرشفة المسجّل من أكتر من 15 يوم"} (${window.CLN[tab].length} صنف)</button>`:"";
   const lateN=!q&&tab==="ordered"?src.ordered.filter(isLate).length:0;
   const staleN=!q&&tab==="ordered"?src.ordered.filter(isStale).length:0;
   const lateTop=(lateN?`<div class="latebar">⏰ ${lateN} صنف اتطلب من يوم لـ 7 أيام ولسه ما وصلش — كلّم المورد أو رجّعه لمسجّل لو مش جاي</div>`:"")+(staleN?`<div class="latebar" style="background:#f1f5f4;color:#4b635e;border-color:#c5d3cf">🗂 ${staleN} صنف اتطلب من أكتر من 7 أيام — طلبيات قديمة، راجعها أو أرشفها (مش محسوبة متأخرة)</div>`:"");
@@ -425,7 +425,7 @@ function waNum(p){let n=String(p).replace(/\D/g,"");if(n.startsWith("00"))n=n.sl
 
 $("#list").onclick=async e=>{
   const cb=e.target.closest("button[data-clean]");if(cb){const k=cb.dataset.clean,ids=(window.CLN||{})[k]||[];if(!ids.length)return;
-    open(`<h2>أرشفة جماعية</h2><p class="meta">هيتأرشف ${ids.length} صنف ${k==="arrived"?"وصل من أكتر من 7 أيام (أصناف العملاء مش داخلة)":"مسجّل من أكتر من 30 يوم (المستعجل وأصناف العملاء مش داخلين)"}. مش بيتحذف حاجة، وتقدر ترجّعه من الأرشيف.</p><button class="btn" id="cok" style="background:var(--ok)">تأكيد الأرشفة</button><button class="a" id="cno">إلغاء</button>`);
+    open(`<h2>أرشفة جماعية</h2><p class="meta">هيتأرشف ${ids.length} صنف ${k==="arrived"?"وصل من أكتر من 7 أيام (أصناف العملاء مش داخلة)":"مسجّل من أكتر من 15 يوم (المستعجل وأصناف العملاء مش داخلين)"}. مش بيتحذف حاجة، وتقدر ترجّعه من الأرشيف.</p><button class="btn" id="cok" style="background:var(--ok)">تأكيد الأرشفة</button><button class="a" id="cno">إلغاء</button>`);
     $("#cno").onclick=close;
     $("#cok").onclick=async()=>{close();say("جاري الأرشفة...");try{for(let n=0;n<ids.length;n+=40)await Promise.all(ids.slice(n,n+40).map(id=>updateDoc(doc(db,"items",id),{archived:true,archivedAt:serverTimestamp(),archivedBy:me.name})));say("🗄 اتأرشف "+ids.length+" صنف")}catch(err){wfail(err)}};
     return}
