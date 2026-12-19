@@ -349,7 +349,8 @@ function render(){renderOrd();
   const nn=i=>{let c=NC.get(i);if(!c){c={n:norm(i.name),c:norm(i.customer||""),p:String(i.phone||"").replace(/\D/g,"")};NC.set(i,c)}return c};
   const hit=i=>{const c=nn(i);return c.n.includes(q)||c.c.includes(q)||(qd.length>=3&&c.p.includes(qd))||norm(dateTxt(i)).includes(q)};
   const U=i=>!q&&(tab==="needed"||tab==="ordered")&&i.urgent?1:0;
-  const isLate=i=>{if(i.status!=="ordered")return false;const m=tsMs(i.orderedAt);return !!m&&Date.now()-m>864e5};
+  const isLate=i=>{if(i.status!=="ordered")return false;const m=tsMs(i.orderedAt);const d=Date.now()-m;return !!m&&d>864e5&&d<=6048e5};
+  const isStale=i=>{if(i.status!=="ordered")return false;const m=tsMs(i.orderedAt);return !!m&&Date.now()-m>6048e5};
   let list;
   if(q){list=ORD.flatMap(k=>src[k]).filter(hit);list.sort((x,y)=>ORD.indexOf(stg(x))-ORD.indexOf(stg(y))||msOf(y)-msOf(x))}
   else{list=src[tab].slice();
@@ -364,9 +365,14 @@ function render(){renderOrd();
   const oldBtn=oldAll.length?`<button class="a fold" data-fold="1">${showOld[tab]?"▲ إخفاء الأقدم":`▼ أقدم من يومين (${oldAll.length}) — اضغط للعرض`}</button>`:"";
   const L=$("#list");
   const supG={};if(!q&&tab==="ordered")src.ordered.forEach(i=>{const k=i.supplier||"بدون شركة";supG[k]=(supG[k]||0)+1});
+  const DAYMS=864e5,nowT=Date.now();
+  window.CLN={arrived:src.arrived.filter(i=>kindOf(i)!=="customer"&&nowT-(tsMs(i.arrivedAt)||msOf(i))>7*DAYMS).map(i=>i.id),
+    needed:src.needed.filter(i=>kindOf(i)!=="customer"&&!i.urgent&&nowT-msOf(i)>30*DAYMS).map(i=>i.id)};
+  const cleanTop=!q&&(tab==="arrived"||tab==="needed")&&window.CLN[tab].length?`<button class="btn big" data-clean="${tab}" style="background:#6b7c78">🗄 ${tab==="arrived"?"أرشفة اللي وصل من أكتر من 7 أيام":"أرشفة المسجّل من أكتر من 30 يوم"} (${window.CLN[tab].length} صنف)</button>`:"";
   const lateN=!q&&tab==="ordered"?src.ordered.filter(isLate).length:0;
-  const lateTop=lateN?`<div class="latebar">⏰ ${lateN} صنف اتطلب من أكتر من 24 ساعة ولسه ما وصلش — كلّم المورد أو رجّعه لمسجّل لو مش جاي</div>`:"";
-  const ordTop=lateTop+Object.keys(supG).map(k=>`<button class="btn big" data-bulkarr="${esc(k)}" style="background:var(--ok)">✅ تم وصول طلبية ${esc(k)} (${supG[k]} صنف)</button>`).join("");
+  const staleN=!q&&tab==="ordered"?src.ordered.filter(isStale).length:0;
+  const lateTop=(lateN?`<div class="latebar">⏰ ${lateN} صنف اتطلب من يوم لـ 7 أيام ولسه ما وصلش — كلّم المورد أو رجّعه لمسجّل لو مش جاي</div>`:"")+(staleN?`<div class="latebar" style="background:#f1f5f4;color:#4b635e;border-color:#c5d3cf">🗂 ${staleN} صنف اتطلب من أكتر من 7 أيام — طلبيات قديمة، راجعها أو أرشفها (مش محسوبة متأخرة)</div>`:"");
+  const ordTop=cleanTop+lateTop+Object.keys(supG).map(k=>`<button class="btn big" data-bulkarr="${esc(k)}" style="background:var(--ok)">✅ تم وصول طلبية ${esc(k)} (${supG[k]} صنف)</button>`).join("");
   if(!list.length&&!oldBtn){L.innerHTML=ordTop+`<div class="empty">${q?"مفيش نتيجة للبحث ده.<br>جرّب اسم الصنف أو اسم العميل أو جزء من رقم تليفونه.":tab==="archive"?"الأرشيف فاضي.<br>الصنف بيتنقل هنا لما يتسلّم للعميل أو لما تضغط «🗄 أرشفة».":tab==="ret"?"مفيش مرتجعات.<br>لو صنف مكتوب في الفاتورة وما وصلش، أو وصل وفيه مشكلة، اضغط «مرتجع» عليه.":tab==="nf"?"مفيش أصناف مش لاقيينها.<br>لو عميل طلب صنف وملقيناهوش، اضغط «❌ مش لاقيينه» على الصنف.":dayf!=="all"?"مفيش أصناف في اليوم ده.":tab==="needed"?"مفيش نواقص دلوقتي.<br>اضغط «+ صنف ناقص» عشان تضيف.":"مفيش أصناف هنا."}</div>`;return}
   const lk=q+"|"+tab;if(lk!==LK){LK=lk;LIM=60}
   const capOn=q||tab==="archive",totalN=list.length;
@@ -418,6 +424,11 @@ const tel=String(i.phone||"").replace(/[^\d+]/g,"");
 function waNum(p){let n=String(p).replace(/\D/g,"");if(n.startsWith("00"))n=n.slice(2);if(n.startsWith("0"))n="2"+n;return n}
 
 $("#list").onclick=async e=>{
+  const cb=e.target.closest("button[data-clean]");if(cb){const k=cb.dataset.clean,ids=(window.CLN||{})[k]||[];if(!ids.length)return;
+    open(`<h2>أرشفة جماعية</h2><p class="meta">هيتأرشف ${ids.length} صنف ${k==="arrived"?"وصل من أكتر من 7 أيام (أصناف العملاء مش داخلة)":"مسجّل من أكتر من 30 يوم (المستعجل وأصناف العملاء مش داخلين)"}. مش بيتحذف حاجة، وتقدر ترجّعه من الأرشيف.</p><button class="btn" id="cok" style="background:var(--ok)">تأكيد الأرشفة</button><button class="a" id="cno">إلغاء</button>`);
+    $("#cno").onclick=close;
+    $("#cok").onclick=async()=>{close();say("جاري الأرشفة...");try{for(let n=0;n<ids.length;n+=40)await Promise.all(ids.slice(n,n+40).map(id=>updateDoc(doc(db,"items",id),{archived:true,archivedAt:serverTimestamp(),archivedBy:me.name})));say("🗄 اتأرشف "+ids.length+" صنف")}catch(err){wfail(err)}};
+    return}
   const ba=e.target.closest("button[data-bulkarr]");if(ba)return askBulkArrive(ba.dataset.bulkarr);
   const sr=e.target.closest("button[data-sendret]");if(sr)return sendReturns();
   if(e.target.closest("button[data-more]")){LIM+=60;render();return}
