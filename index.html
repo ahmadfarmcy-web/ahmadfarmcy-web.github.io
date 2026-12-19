@@ -221,7 +221,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,getDocs,addDoc,updateDoc,deleteDoc,doc,onSnapshot,query,orderBy,limit,setDoc,getDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,getDocs,addDoc,updateDoc,deleteDoc,doc,onSnapshot,query,orderBy,limit,setDoc,getDoc,serverTimestamp,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ====== الصق هنا بيانات Firebase (Project settings > General > pharmacy-web > Config) ====== */
 const firebaseConfig={
@@ -427,7 +427,7 @@ $("#list").onclick=async e=>{
   const cb=e.target.closest("button[data-clean]");if(cb){const k=cb.dataset.clean,ids=(window.CLN||{})[k]||[];if(!ids.length)return;
     open(`<h2>أرشفة جماعية</h2><p class="meta">هيتأرشف ${ids.length} صنف ${k==="arrived"?"وصل من أكتر من 7 أيام (أصناف العملاء مش داخلة)":"مسجّل من أكتر من 15 يوم (المستعجل وأصناف العملاء مش داخلين)"}. مش بيتحذف حاجة، وتقدر ترجّعه من الأرشيف.</p><button class="btn" id="cok" style="background:var(--ok)">تأكيد الأرشفة</button><button class="a" id="cno">إلغاء</button>`);
     $("#cno").onclick=close;
-    $("#cok").onclick=async()=>{close();say("جاري الأرشفة...");try{for(let n=0;n<ids.length;n+=40)await Promise.all(ids.slice(n,n+40).map(id=>updateDoc(doc(db,"items",id),{archived:true,archivedAt:serverTimestamp(),archivedBy:me.name})));say("🗄 اتأرشف "+ids.length+" صنف")}catch(err){wfail(err)}};
+    $("#cok").onclick=async()=>{close();say("جاري الأرشفة... سيب الشاشة مفتوحة لحد ما تخلص");let done=0;try{for(let n=0;n<ids.length;n+=400){const b=writeBatch(db);ids.slice(n,n+400).forEach(id=>b.update(doc(db,"items",id),{archived:true,archivedAt:serverTimestamp(),archivedBy:me.name}));await b.commit();done+=Math.min(400,ids.length-n);say("🗄 "+done+" من "+ids.length)}say("✅ خلصت: اتأرشف "+ids.length+" صنف")}catch(err){say("⚠ وقفت عند "+done+" من "+ids.length+" — دوس الزرار تاني يكمّل الباقي");wfail(err)}};
     return}
   const ba=e.target.closest("button[data-bulkarr]");if(ba)return askBulkArrive(ba.dataset.bulkarr);
   const sr=e.target.closest("button[data-sendret]");if(sr)return sendReturns();
