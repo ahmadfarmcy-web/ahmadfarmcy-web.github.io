@@ -171,6 +171,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
       <button class="tab" role="tab" data-t="ret">مرتجع<b id="c4">0</b></button>
       <button class="tab" role="tab" data-t="nf">مش لاقيينه<b id="c5">0</b></button>
       <button class="tab" role="tab" data-t="archive">أرشيف<b id="c6">0</b></button>
+      <button class="tab" role="tab" data-t="skipped">⏭ متخطّى<b id="c7">0</b></button>
     </div>
     <div class="seg" id="kindf" style="grid-template-columns:repeat(4,1fr)"><button data-k="all">الكل</button><button data-k="stock">📦 المخزن</button><button data-k="customer">👤 العملاء</button><button data-k="cosmo">🧴 تجميل</button></div>
     <div class="seg" id="dayf"></div>
@@ -240,7 +241,7 @@ const norm=s=>String(s).toLowerCase().replace(/[ً-ٰٟ]/g,"").replace(/[أإآ]
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 
 
-let items=[],tab="needed",first=true;
+let items=[],tab="needed",first=true,SKD={list:[]};
 let shared=null,shImgs=[],shBox=false;try{if(new URLSearchParams(location.search).get("sh")){shBox=true;history.replaceState(null,"",location.pathname)}}catch(e){}
 async function readBox(){try{const c=await caches.open("sharebox");const t=await c.match("/__t"),n=await c.match("/__n");let txt=t?await t.text():"";const cnt=n?+await n.text():0;const out=[];
  for(let i=0;i<cnt;i++){const r=await c.match("/__i"+i);if(r)out.push(await shrink(await r.blob()))}
@@ -341,7 +342,7 @@ function render(){renderOrd();
   const pend=items.filter(i=>kindOf(i)==="customer"&&!i.notified&&!i.delivered&&!i.archived&&(i.status==="arrived"||i.notfound));
   $("#pend").classList.toggle("hide",!pend.length);$("#pend").textContent=`📞 ${pend.length} عميل لازم نبلّغه (وصل صنفه أو الصنف مش متوفر)`;
   document.querySelectorAll("#kindf button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===kindf));
-  $("#dayf").classList.toggle("hide",!!q||tab==="archive"||tab==="nf"||tab==="ret");
+  $("#dayf").classList.toggle("hide",!!q||tab==="archive"||tab==="skipped"||tab==="nf"||tab==="ret");
   $("#dayf").innerHTML=dayBtns();
   document.querySelectorAll("#dayf button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.d===dayf));
   const qd=String($("#q").value||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\D/g,"");
@@ -365,6 +366,13 @@ function render(){renderOrd();
   if(canFold&&!showOld[tab])list=list.filter(i=>!isOld(i));
   const oldBtn=oldAll.length?`<button class="a fold" data-fold="1">${showOld[tab]?"▲ إخفاء الأقدم":`▼ أقدم من يومين (${oldAll.length}) — اضغط للعرض`}</button>`:"";
   const L=$("#list");
+  if(!window._skl){window._skl=1;getDoc(doc(db,"settings","skipped")).then(sn=>{SKD=sn.exists()?sn.data():{list:[]};render()}).catch(()=>{})}
+  $("#c7").textContent=(SKD.list||[]).length;
+  if(tab==="skipped"&&!q){
+    const SL=SKD.list||[],W=["مكرر: موجود في «مسجّل»","مكرر: متكرر في الملف نفسه","اتطلب قبل كده — لسه ما وصلش","وصل قريب"];
+    const tms=SKD.ts&&SKD.ts.toDate?SKD.ts.toDate().toLocaleString("ar-EG"):"";
+    L.innerHTML=SL.length?`<div class="meta" style="margin:4px 2px">آخر استيراد إكسل${tms?" • "+tms:""}${SKD.by?" • "+esc(SKD.by):""} — الأصناف اللي اتخطّاها (${SL.length})</div><button class="a d" data-skclear="1">🗑 مسح القائمة</button>`+W.map(w=>{const A=SL.map((x,k)=>({...x,k})).filter(x=>x.w===w);return A.length?`<div class="sect">${w} (${A.length})</div>`+A.map(x=>`<article class="item"><div class="dtop"><div class="nm">${esc(x.n)}</div></div><div class="acts"><button class="a g" data-skadd="${x.k}">➕ سجّله ناقص</button></div></article>`).join(""):""}).join(""):'<div class="empty">مفيش أصناف متخطّاة.<br>بعد أي استيراد إكسل، الأصناف اللي اتخطّت (مكررة أو اتطلبت/وصلت) بتتحفظ هنا.</div>';
+    return}
   const supG={};if(!q&&tab==="ordered")src.ordered.forEach(i=>{const k=i.supplier||"بدون شركة";supG[k]=(supG[k]||0)+1});
   const gT=i=>tsMs(i.arrivedAt)||msOf(i),gD=i=>BD(gT(i)),gK=i=>(i.supplier||"بدون شركة")+"|"+(i.invoiceNo||"")+"|"+gD(i);
   const GRP={};src.arrived.forEach(i=>{if(kindOf(i)==="customer")return;(GRP[gK(i)]=GRP[gK(i)]||[]).push(i.id)});window.GRP=GRP;
@@ -434,6 +442,8 @@ $("#list").onclick=async e=>{
     $("#ano").onclick=close;
     $("#aok").onclick=async()=>{close();try{for(let n=0;n<ids.length;n+=400){const b=writeBatch(db);ids.slice(n,n+400).forEach(id=>b.update(doc(db,"items",id),{archived:true,archivedAt:serverTimestamp(),archivedBy:me.name}));await b.commit()}say("🗄 اتأرشفت الطلبية ("+ids.length+" صنف)")}catch(err){wfail(err)}};
     return}
+  const sc=e.target.closest("button[data-skclear]");if(sc){try{await setDoc(doc(db,"settings","skipped"),{list:[],ts:serverTimestamp(),by:me.name});SKD={list:[]};render();say("اتمسحت القايمة")}catch(err){wfail(err)}return}
+  const sa=e.target.closest("button[data-skadd]");if(sa){const k=+sa.dataset.skadd,x=(SKD.list||[])[k];if(!x)return;try{await put({name:x.n,qty:1,kind:"stock"});const nl=SKD.list.filter((_,j)=>j!==k);await setDoc(doc(db,"settings","skipped"),{list:nl,ts:SKD.ts||serverTimestamp(),by:SKD.by||me.name});SKD={...SKD,list:nl};render();say("اتسجّل: "+x.n)}catch(err){wfail(err)}return}
   const cb=e.target.closest("button[data-clean]");if(cb){const k=cb.dataset.clean,ids=(window.CLN||{})[k]||[];if(!ids.length)return;
     open(`<h2>أرشفة جماعية</h2><p class="meta">هيتأرشف ${ids.length} صنف ${k==="arrived"?"وصل من أكتر من 7 أيام (أصناف العملاء مش داخلة)":"مسجّل من أكتر من 15 يوم (المستعجل وأصناف العملاء مش داخلين)"}. مش بيتحذف حاجة، وتقدر ترجّعه من الأرشيف.</p><button class="btn" id="cok" style="background:var(--ok)">تأكيد الأرشفة</button><button class="a" id="cno">إلغاء</button>`);
     $("#cno").onclick=close;
@@ -1058,14 +1068,14 @@ function importSheet(){
       else if(i.status==="arrived"&&!recent.has(k)){const t=tmOf(i.arrivedAt);if(t&&bdAge(t)<=2)recent.set(k,{st:"arrived",it:i,t})}
     }
     const kind=$("#xco")&&$("#xco").checked?"cosmo":"stock";
-    let skipped=0,first=true;const go=[],hold=[],seen=new Set();
+    let skipped=0,first=true;const go=[],hold=[],seen=new Set(),SK=[];
     for(let line of $("#xt").value.split(/\r?\n/)){
       line=line.trim();if(!line)continue;
       const c=(line.includes("\t")?line.split("\t"):line.split(/[;,]/)).map(x=>x.trim().replace(/^"|"$/g,""));
       const nm=c[0];if(!nm)continue;
       if(first){first=false;if(/^(الصنف|اسم|الاسم|name|item|م|#)/i.test(nm))continue}
       const k=norm(nm);
-      if(have.has(k)||seen.has(k)){skipped++;continue}
+      if(have.has(k)||seen.has(k)){skipped++;SK.push({n:nm,w:have.has(k)?"مكرر: موجود في «مسجّل»":"مكرر: متكرر في الملف نفسه"});continue}
       seen.add(k);
       const r={name:nm,qty:parseInt(a2e(c[1]||""))||1,kind,...(parseFloat(a2e(c[2]||""))>0?{price:parseFloat(a2e(c[2]))}:{})};
       const m=recent.get(k);
@@ -1073,8 +1083,11 @@ function importSheet(){
     }
     const finish=async(extra)=>{
       const all=go.concat(extra);
+      const exS=new Set(extra);hold.forEach(h=>{if(!exS.has(h.r))SK.push({n:h.r.name,w:h.m.st==="ordered"?"اتطلب قبل كده — لسه ما وصلش":"وصل قريب"})});
       const sk=skipped+(hold.length-extra.length);
-      if(!all.length){close();say("مفيش أصناف جديدة تتضاف"+(sk?` (تخطيت ${sk})`:""));return}
+      const skHtml=SK.length?`<details style="margin:8px 0"><summary style="font-weight:700;cursor:pointer">📋 الأصناف اللي اتخطّيتها (${SK.length})</summary><div style="max-height:34vh;overflow:auto;margin-top:6px">${["مكرر: موجود في «مسجّل»","مكرر: متكرر في الملف نفسه","اتطلب قبل كده — لسه ما وصلش","وصل قريب"].map(w=>{const L=SK.filter(x=>x.w===w);return L.length?`<div style="font-weight:700;margin:8px 0 2px">${w} (${L.length})</div>`+L.map(x=>`<div class="meta" style="padding:2px 0">• ${esc(x.n)}</div>`).join(""):""}).join("")}</div></details>`:"";
+      try{const SV=SK.slice(0,1500);await setDoc(doc(db,"settings","skipped"),{list:SV,ts:serverTimestamp(),by:me.name});SKD={list:SV,by:me.name}}catch(_){}
+      if(!all.length){open(`<h2>مفيش أصناف جديدة تتضاف</h2>${skHtml}<button class="btn" id="iok0">تمام</button>`);$("#iok0").onclick=close;return}
       close();say(`جاري إضافة ${all.length} صنف دفعة واحدة...`);
       const ids=[];
       try{
@@ -1084,7 +1097,7 @@ function importSheet(){
           await b.commit();
         }
       }catch(err){wfail(err);return}
-      open(`<h2>✅ اتضاف ${ids.length} صنف</h2><p class="meta">${sk?`تخطيت ${sk} (مكرر أو اتطلب/وصل قبل كده). `:""}لو الملف غلط أو رفعته بالغلط، تقدر تتراجع وتمسح اللي اتضاف دلوقتي.</p><button class="btn" id="iok">تمام</button><button class="btn" id="iundo" style="background:var(--bad)">↩ تراجع — احذف الـ ${ids.length} اللي اتضافوا</button>`);
+      open(`<h2>✅ اتضاف ${ids.length} صنف</h2><p class="meta">${sk?`تخطيت ${sk} (مكرر أو اتطلب/وصل قبل كده). `:""}لو الملف غلط أو رفعته بالغلط، تقدر تتراجع وتمسح اللي اتضاف دلوقتي.</p>${skHtml}<button class="btn" id="iok">تمام</button><button class="btn" id="iundo" style="background:var(--bad)">↩ تراجع — احذف الـ ${ids.length} اللي اتضافوا</button>`);
       $("#iok").onclick=close;
       $("#iundo").onclick=async()=>{close();say("جاري الحذف...");try{for(let n=0;n<ids.length;n+=400){const b=writeBatch(db);ids.slice(n,n+400).forEach(id=>b.delete(doc(db,"items",id)));await b.commit()}say("↩ اتحذف "+ids.length+" صنف")}catch(err){wfail(err)}};
     };
