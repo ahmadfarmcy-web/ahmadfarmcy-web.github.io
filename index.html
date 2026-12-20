@@ -132,6 +132,17 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
 .sm{background:var(--ord);color:#fff;border-radius:12px;padding:12px 14px;font-weight:700;text-decoration:none;white-space:nowrap;font-size:15px}
 .dc .bt{display:flex;flex-direction:column;gap:6px}
 .wa{background:#1fa855;color:#fff;border-radius:12px;padding:12px 14px;font-weight:700;text-decoration:none;white-space:nowrap;border:0;font-size:15px}
+
+/* ===== شاشة رئيسية بشكل جديد ===== */
+.tabs{grid-template-columns:repeat(12,1fr)!important;gap:8px!important}
+.tab{grid-column:span 3;border-radius:14px!important;background:#fff!important;border:1px solid #d5e0dd!important;color:#12302b!important;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px!important;padding:6px 2px!important}
+.tab b{font-size:20px!important;font-weight:800;line-height:1.1}
+.tab:nth-child(-n+3){grid-column:span 4;min-height:76px;font-size:15px!important;font-weight:700}
+.tab:nth-child(-n+3) b{font-size:28px!important}
+.tab small{font-size:12px;font-weight:700;color:#92400e}
+.tabs.haslate .tab[data-t=ordered]{background:#fef3c7!important;border-color:#e7b94f!important}
+.tab[aria-selected=true]{background:#0f766e!important;border-color:#0f766e!important;color:#fff!important}
+.tab[aria-selected=true] small{color:#fff}
 </style>
 <style id="qncss">.qn{width:56px;flex:none;text-align:center;font-size:17px;font-weight:700;padding:8px 4px;border:2px solid #0003;border-radius:10px;background:#fff;margin-inline:6px}.qn:focus{border-color:var(--ok,#0a7);outline:none}</style><style id="qacss">.qa{display:flex;flex-direction:column;gap:2px;margin-inline:6px}.qa button{border:1px solid #0003;background:#fff;border-radius:6px;font-size:11px;line-height:1;padding:5px 9px;cursor:pointer}.qa button:active{background:#ddd}</style><style>.sq{font-size:10px;color:#888;min-width:18px;text-align:center;flex:none}</style></head>
 <body>
@@ -166,7 +177,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
     <input class="in" id="q" type="search" placeholder="ابحث بالصنف أو اسم العميل أو رقم تليفونه">
     <div class="tabs" role="tablist" id="tabs">
       <button class="tab" role="tab" data-t="needed">مسجّل<b id="c1">0</b></button>
-      <button class="tab" role="tab" data-t="ordered">اتطلب<b id="c2">0</b></button>
+      <button class="tab" role="tab" data-t="ordered">اتطلب<b id="c2">0</b><small id="cl2"></small></button>
       <button class="tab" role="tab" data-t="arrived">وصل<b id="c3">0</b></button>
       <button class="tab" role="tab" data-t="ret">مرتجع<b id="c4">0</b></button>
       <button class="tab" role="tab" data-t="nf">مش لاقيينه<b id="c5">0</b></button>
@@ -241,7 +252,7 @@ const norm=s=>String(s).toLowerCase().replace(/[ً-ٰٟ]/g,"").replace(/[أإآ]
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 
 
-let items=[],tab="needed",first=true,SKD={list:[]};
+let items=[],tab="needed",first=true,SKD={list:[]},mineOnly=false;
 const FORMS=[["tab","💊 أقراص وكبسولات"],["syr","🧴 أشربة ومعلقات"],["sup","لبوس"],["inj","💉 حقن"],["top","🧴 كريمات ومراهم وجل"],["drp","💧 نقط"],["spr","بخاخات واستنشاق"],["sac","أكياس وبودرة"],["oth","📦 أخرى"]];
 const FORMN=Object.fromEntries(FORMS),FORMO=Object.fromEntries(FORMS.map((f,i)=>[f[0],i]));
 function formOf(n){const t=" "+String(n||"").toLowerCase().replace(/[\.\-_\/,()]/g," ")+" ";
@@ -352,6 +363,7 @@ function render(){renderOrd();
     return i.status==="ordered"?"ordered":"needed"};
   const src={needed:[],ordered:[],arrived:[],ret:[],nf:[],archive:[]};items.filter(K).forEach(i=>src[stg(i)].push(i));
   ["needed","ordered","arrived","ret","nf","archive"].forEach((k,n)=>$("#c"+(n+1)).textContent=src[k].length);
+  {const ln=src.ordered.filter(i=>{const m=tsMs(i.orderedAt),d=Date.now()-m;return m&&d>864e5&&d<=6048e5}).length;$("#cl2").textContent=ln?"⚠ "+ln+" متأخر":"";$("#tabs").classList.toggle("haslate",!!ln)}
   document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===tab));
   const pend=items.filter(i=>kindOf(i)==="customer"&&!i.notified&&!i.delivered&&!i.archived&&(i.status==="arrived"||i.notfound));
   $("#pend").classList.toggle("hide",!pend.length);$("#pend").textContent=`📞 ${pend.length} عميل لازم نبلّغه (وصل صنفه أو الصنف مش متوفر)`;
@@ -368,7 +380,7 @@ function render(){renderOrd();
   const isStale=i=>{if(i.status!=="ordered")return false;const m=tsMs(i.orderedAt);return !!m&&Date.now()-m>6048e5};
   let list;
   if(q){list=ORD.flatMap(k=>src[k]).filter(hit);list.sort((x,y)=>ORD.indexOf(stg(x))-ORD.indexOf(stg(y))||msOf(y)-msOf(x))}
-  else{list=src[tab].slice();
+  else{list=src[tab].slice();if(mineOnly)list=list.filter(i=>kindOf(i)==="customer"&&i.owner===me.name);
     if(tab!=="archive"&&tab!=="nf"&&tab!=="ret"&&dayf!=="all")list=list.filter(i=>ageOf(i)===+dayf);
     list.sort((x,y)=>U(y)-U(x)||msOf(y)-msOf(x));
     if(tab==="needed"&&grpForm&&!q)list.sort((x,y)=>U(y)-U(x)||Math.min(ageOf(x),3)-Math.min(ageOf(y),3)||FORMO[x.form||formOf(x.name)]-FORMO[y.form||formOf(y.name)]||(+y.avg||0)-(+x.avg||0)||msOf(y)-msOf(x));
@@ -398,8 +410,10 @@ function render(){renderOrd();
   const lateN=!q&&tab==="ordered"?src.ordered.filter(isLate).length:0;
   const staleN=!q&&tab==="ordered"?src.ordered.filter(isStale).length:0;
   const lateTop=(lateN?`<div class="latebar">⏰ ${lateN} صنف اتطلب من يوم لـ 7 أيام ولسه ما وصلش — كلّم المورد أو رجّعه لمسجّل لو مش جاي</div>`:"")+(staleN?`<div class="latebar" style="background:#f1f5f4;color:#4b635e;border-color:#c5d3cf">🗂 ${staleN} صنف اتطلب من أكتر من 7 أيام — طلبيات قديمة، راجعها أو أرشفها (مش محسوبة متأخرة)</div>`:"");
+  const mineN=!q?items.filter(i=>K(i)&&kindOf(i)==="customer"&&i.owner===me.name&&!i.archived&&!i.delivered).length:0;
+  const mineTop=!q&&(tab==="needed"||tab==="ordered"||tab==="arrived")?`<button class="a${mineOnly?" g":""}" data-mine="1" style="font-weight:700">🙋 ${mineOnly?"بتعرض طلباتي بس — اضغط للكل":"طلباتي اللي أنا ماسكها ("+mineN+")"}</button>`:"";
   const formTop=!q&&tab==="needed"?`<button class="a${grpForm?" g":""}" data-grpform="1" style="font-weight:700">${grpForm?"✅ داخل كل يوم مقسّم حسب الشكل الدوائي — اضغط لإلغاء التقسيم":"💊 قسّم حسب الشكل الدوائي (أقراص / أشربة / لبوس / حقن…)"}</button>`:"";
-  const ordTop=formTop+cleanTop+lateTop+Object.keys(supG).map(k=>`<button class="btn big" data-bulkarr="${esc(k)}" style="background:var(--ok)">✅ تم وصول طلبية ${esc(k)} (${supG[k]} صنف)</button>`).join("");
+  const ordTop=mineTop+formTop+cleanTop+lateTop+Object.keys(supG).map(k=>`<button class="btn big" data-bulkarr="${esc(k)}" style="background:var(--ok)">✅ تم وصول طلبية ${esc(k)} (${supG[k]} صنف)</button>`).join("");
   if(!list.length&&!oldBtn){L.innerHTML=ordTop+`<div class="empty">${q?"مفيش نتيجة للبحث ده.<br>جرّب اسم الصنف أو اسم العميل أو جزء من رقم تليفونه.":tab==="archive"?"الأرشيف فاضي.<br>الصنف بيتنقل هنا لما يتسلّم للعميل أو لما تضغط «🗄 أرشفة».":tab==="ret"?"مفيش مرتجعات.<br>لو صنف مكتوب في الفاتورة وما وصلش، أو وصل وفيه مشكلة، اضغط «مرتجع» عليه.":tab==="nf"?"مفيش أصناف مش لاقيينها.<br>لو عميل طلب صنف وملقيناهوش، اضغط «❌ مش لاقيينه» على الصنف.":dayf!=="all"?"مفيش أصناف في اليوم ده.":tab==="needed"?"مفيش نواقص دلوقتي.<br>اضغط «+ صنف ناقص» عشان تضيف.":"مفيش أصناف هنا."}</div>`;return}
   const lk=q+"|"+tab;if(lk!==LK){LK=lk;LIM=60}
   const capOn=q||tab==="archive",totalN=list.length;
@@ -410,10 +424,11 @@ function render(){renderOrd();
   const retTop=!q&&tab==="ret"&&items.some(i=>i.retState==="pending")?`<button class="btn big" data-sendret="1" style="background:var(--ord)">📤 رسالة مرتجعات لشركة</button>`:"";
   L.innerHTML=srTop+retTop+ordTop+list.map(i=>{
     const ag=ageOf(i),lb=q?SN[stg(i)]:tab==="ret"?(i.retState==="done"?"✅ تم عمل مرتجع":"↩ لازم يتعمل مرتجع"):tab==="ordered"?"📦 "+esc(i.supplier||"بدون شركة"):tab==="arrived"?"📦 "+esc(i.supplier||"بدون شركة")+" • "+new Date(gD(i)+432e5).toLocaleDateString("en-GB",{day:"2-digit",month:"2-digit"})+(i.invoiceNo?" • فاتورة "+esc(i.invoiceNo):"")+"\u0000"+gK(i):U(i)?"🔥 مستعجل":tab==="archive"?dateTxt(i).split(" ").slice(0,-1).join(" "):ag<=0?"النهاردة":ag===1?"أمس":ag===2?"أول أمس":(tab==="arrived"?"أقدم":"أقدم — لسه مستني");
+    const ordInfo=(tab==="ordered"&&!q&&lb!==last)?(()=>{const g=list.filter(x=>(x.supplier||"")===(i.supplier||""));const o=Math.min(...g.map(x=>tsMs(x.orderedAt)||Date.now()));const h=Math.floor((Date.now()-o)/36e5);return ` <span class="meta" style="font-weight:500">• ${g.length} صنف • أقدمهم من ${h<24?h+" ساعة":Math.floor(h/24)+" يوم"}</span>`})():"";
     const lbP=String(lb).split("\u0000"),lbT=lbP[0],gKey=lbP[1]||"",gN=gKey&&window.GRP[gKey]?window.GRP[gKey].length:0;
     const gbtn=gKey&&gN&&!q?` <button class="a g" data-archord="${esc(gKey)}" style="margin-inline-start:8px">✅ تم الاستلام والرص — أرشفة الطلبية (${gN})</button>`:"";
     const fk=i.form||formOf(i.name),fm=tab==="needed"&&grpForm&&!q;
-    const head0=lb!==last?`<div class="sect${!q&&ag>1&&!U(i)&&tab!=="archive"&&tab!=="arrived"&&tab!=="ordered"?" old":""}">${lbT}${gbtn}</div>`:"";
+    const head0=lb!==last?`<div class="sect${!q&&ag>1&&!U(i)&&tab!=="archive"&&tab!=="arrived"&&tab!=="ordered"?" old":""}">${lbT}${ordInfo}${gbtn}</div>`:"";
     const head=head0+(fm&&(lb!==last||fk!==lastFk)?`<div class="sect" style="background:#e8f1ee;color:var(--ink);border-radius:8px;padding:5px 10px;margin-top:6px">${FORMN[fk]}</div>`:"");lastFk=fk;last=lb;
     const when=i.ts?.toDate?dShort(i.ts.toDate().getTime()):"";
     const isC=kindOf(i)==="customer",stage=stg(i);
@@ -433,7 +448,8 @@ function render(){renderOrd();
 const tel=String(i.phone||"").replace(/[^\d+]/g,"");
     const txt=i.notfound?`أهلاً ${i.customer||""}، للأسف الصنف «${i.name}» غير متوفر حاليًا عند الموردين، وهنبلغ حضرتك لو توفّر. صيدلية أحمد نبيه.`:i.status==="arrived"?`أهلاً ${i.customer||""}، الصنف «${i.name}» وصل صيدلية أحمد نبيه. تشرفنا بزيارتك.`:`أهلاً ${i.customer||""}، بخصوص «${i.name}»: بنوفره لحضرتك وهنبلغك أول ما يوصل. صيدلية أحمد نبيه.`;
     const contact=tel?`<a class="a" href="tel:${tel}">📞 اتصال</a><a class="a" href="sms:${tel}?body=${encodeURIComponent(txt)}">✉️ رسالة</a><a class="a" target="_blank" rel="noopener" href="https://wa.me/${waNum(i.phone)}?text=${encodeURIComponent(txt)}">واتساب</a>`:"";
-    const notif=(i.imgId?`<button class="a" data-a="img">🖼 الروشتة</button>`:"")+(isC&&stage!=="archive"?`<button class="a" data-a="notif">${i.notified?"إلغاء علامة اتبلّغ":"✔ اتبلّغ العميل"}</button>`:"");
+    const own=isC&&stage!=="archive"?`<button class="a${i.owner?"":" p"}" data-a="own">${i.owner===me.name?"🙋 غيّر الماسك":i.owner?"🙋 غيّر الماسك":"🙋 أنا ماسكه"}</button>`:"";
+    const notif=own+(i.imgId?`<button class="a" data-a="img">🖼 الروشتة</button>`:"")+(isC&&stage!=="archive"?`<button class="a" data-a="notif">${i.notified?"إلغاء علامة اتبلّغ":"✔ اتبلّغ العميل"}</button>`:"");
     const deliver=isC&&stage==="arrived"?`<button class="a g" data-a="deliver">🤝 اتسلّم للعميل</button>`:"";
     const retBtn=stage==="ordered"?`<button class="a d" data-a="ret">📄 في الفاتورة ولم يصل</button>`:stage==="arrived"?`<button class="a d" data-a="ret">↩ مرتجع</button>`:"";
     const retAct=stage==="ret"?`<button class="a" data-a="photo">🧾 ${i.retPhoto?"صورة الفاتورة":"أضف صورة الفاتورة"}</button>`+(i.retState==="done"?`<button class="a" data-a="retdone">✏️ تعديل رقم الإشعار${i.retNoticePhoto?" / 📷 الصورة":""}</button>`:`<button class="a g" data-a="retdone">✔ تم عمل مرتجع</button><button class="a" data-a="retnotify">📲 إشعار المورد والمشرف</button><button class="a" data-a="retcancel">إلغاء المرتجع</button>`):"";
@@ -443,7 +459,7 @@ const tel=String(i.phone||"").replace(/[^\d+]/g,"");
     const restore=stage==="archive"?`<button class="a" data-a="restore">↩ إرجاع من الأرشيف</button>`:"";
     return head+`<article class="item ${i.status}${isLate(i)?" late":""}${i.urgent?" urgent":""}${stage==="nf"?" nf":""}${stage==="ret"?" ret":""}" data-id="${i.id}">
       <div class="dtop"><div class="nm">${i.urgent?"🔥 ":""}${kindOf(i)==="customer"?"👤 ":kindOf(i)==="cosmo"?"🧴 ":""}${esc(i.name)}</div><div class="qty">${esc(i.qty||1)}</div></div>${i.avg?`<div class="meta">متوسط البيع: <b>${+i.avg}</b></div>`:""}
-      <div class="meta">${esc(i.by||"")} • شيفت ${esc(i.shift||"")} ${when?"• "+when:""}${i.customer||i.phone?`<br>العميل: ${esc(i.customer||"")} <span dir="ltr">${esc(i.phone||"")}</span>${i.notified?` <b class="flag" style="color:var(--ok)">✔ اتبلّغ</b>`:""}`:""}${i.note?`<br>${esc(i.note)}`:""}</div>
+      <div class="meta">${esc(i.by||"")} • شيفت ${esc(i.shift||"")} ${when?"• "+when:""}${i.customer||i.phone?`<br>العميل: ${esc(i.customer||"")} <span dir="ltr">${esc(i.phone||"")}</span>${i.notified?` <b class="flag" style="color:var(--ok)">✔ اتبلّغ</b>`:""}`:""}${i.note?`<br>${esc(i.note)}`:""}${isC&&stage!=="archive"?`<br><b>${SRC[i.src]||""}</b> ${i.owner?`• 🙋 ماسكه: <b>${esc(i.owner)}</b>`:`• <span style="color:var(--bad);font-weight:700">⚠ مفيش حد ماسكه</span>`}`:""}</div>
       ${stepper}${ordLine}
       <div class="acts">
         ${stage==="needed"?`<button class="a p" data-a="order">📝 سجّل الطلب</button>`:""}
@@ -460,6 +476,7 @@ $("#list").onclick=async e=>{
     $("#ano").onclick=close;
     $("#aok").onclick=async()=>{close();try{for(let n=0;n<ids.length;n+=400){const b=writeBatch(db);ids.slice(n,n+400).forEach(id=>b.update(doc(db,"items",id),{archived:true,archivedAt:serverTimestamp(),archivedBy:me.name}));await b.commit()}say("🗄 اتأرشفت الطلبية ("+ids.length+" صنف)")}catch(err){wfail(err)}};
     return}
+  const mb=e.target.closest("button[data-mine]");if(mb){mineOnly=!mineOnly;render();return}
   const gf=e.target.closest("button[data-grpform]");if(gf){grpForm=!grpForm;localStorage.setItem("grpform",grpForm?"1":"0");render();return}
   const sc=e.target.closest("button[data-skclear]");if(sc){try{await setDoc(doc(db,"settings","skipped"),{list:[],ts:serverTimestamp(),by:me.name});SKD={list:[]};render();say("اتمسحت القايمة")}catch(err){wfail(err)}return}
   const sa=e.target.closest("button[data-skadd]");if(sa){const k=+sa.dataset.skadd,x=(SKD.list||[])[k];if(!x)return;try{await put({name:x.n,qty:1,kind:"stock"});const nl=SKD.list.filter((_,j)=>j!==k);await setDoc(doc(db,"settings","skipped"),{list:nl,ts:SKD.ts||serverTimestamp(),by:SKD.by||me.name});SKD={...SKD,list:nl};render();say("اتسجّل: "+x.n)}catch(err){wfail(err)}return}
@@ -483,6 +500,9 @@ $("#list").onclick=async e=>{
   if(a==="back")return updateDoc(doc(db,"items",id),{status:"needed"});
   if(a==="urg")return updateDoc(doc(db,"items",id),{urgent:!it.urgent});
   if(a==="edit")return askEdit(it);
+  if(a==="own"){const nm=it.owner?null:me.name;if(nm)return updateDoc(doc(db,"items",id),{owner:nm,ownedAt:serverTimestamp()}).then(()=>say("🙋 بقيت ماسك الطلب"));
+    open(`<h2>مين ماسك الطلب؟</h2>`+staffNames().map(n=>`<button class="btn${n===it.owner?"":" a"}" data-ow="${esc(n)}">${esc(n)}${n===it.owner?" ✔":""}</button>`).join("")+`<button class="a" data-ow="">محدش (فضّيه)</button><button class="a" id="owx">إلغاء</button>`);
+    $("#owx").onclick=close;document.querySelectorAll("button[data-ow]").forEach(b=>b.onclick=async()=>{const v=b.dataset.ow;close();try{await updateDoc(doc(db,"items",id),v?{owner:v,ownedAt:serverTimestamp()}:{owner:"",ownedAt:null});say(v?"الماسك دلوقتي: "+v:"اتفضّى")}catch(e){wfail(e)}});return}
   if(a==="notif")return updateDoc(doc(db,"items",id),it.notified?{notified:false}:{notified:true,notifiedAt:serverTimestamp()});
   if(a==="ret")return askReturn(it);
   if(a==="retdone")return askRetDone(it);
@@ -802,6 +822,8 @@ async function scanBC(cb,multi){
     tick();
   }catch(e){stop();say("مقدرتش أفتح الكاميرا")}
 }
+const staffNames=()=>{const m=new Map();for(const i of items){for(const n of [i.by,i.orderedBy,i.owner]){if(n&&String(n).trim())m.set(n,(m.get(n)||0)+1)}}if(me.name)m.set(me.name,(m.get(me.name)||0)+1e6);return [...m.entries()].sort((a,b)=>b[1]-a[1]).map(x=>x[0]).slice(0,10)};
+const SRC={wa:"💬 واتساب",ph:"📞 تليفون",vs:"🚶 زيارة"};
 function openAdd(pre={}){
   let kd=pre.kind==="customer"?"customer":pre.kind==="cosmo"?"cosmo":"stock";
   open(`<h2>صنف ناقص</h2>
@@ -810,13 +832,17 @@ function openAdd(pre={}){
   ${("BarcodeDetector" in window)?'<button type="button" class="a" id="scan">📷 مسح باركود الصنف</button>':""}
   <div id="dup"></div>
   <div id="cf" class="${kd==="customer"?"":"hide"}" style="display:grid;gap:10px"><input class="in" id="cu" placeholder="اسم العميل">
-  <input class="in" id="ph" type="tel" placeholder="رقم العميل" dir="ltr" value="${esc(pre.phone||"")}"></div>
+  <input class="in" id="ph" type="tel" placeholder="رقم العميل" dir="ltr" value="${esc(pre.phone||"")}">
+  <div class="meta">الطلب جه منين؟</div><div class="seg" id="srcs" style="grid-template-columns:repeat(3,1fr)">${Object.entries(SRC).map(([k,v])=>`<button data-k="${k}" aria-pressed="${k===((shImgs.length||pre.phone)?"wa":"vs")}">${v}</button>`).join("")}</div>
+  <div class="meta">مين ماسك الطلب ده؟</div><select class="in" id="own">${staffNames().map(n=>`<option${n===me.name?" selected":""}>${esc(n)}</option>`).join("")}<option value="">محدش لسه</option></select></div>
   <input class="in" id="nt" placeholder="ملاحظة (اختياري)" value="${esc(pre.note||"")}">
   ${shImgs.length?`<div class="meta">🖼 مرفق ${shImgs.length} صورة (روشتة)</div><div style="display:flex;gap:6px;overflow:auto">${shImgs.map(d=>`<img src="${d}" style="height:70px;border-radius:8px">`).join("")}</div>`:""}
   <label class="meta" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="ur" style="width:20px;height:20px"> 🔥 مستعجل</label>
   <button class="btn" id="sv">حفظ</button>
   <button class="a" id="bulk">لصق من إكسل</button>`);
   $("#kd").onclick=e=>{const b=e.target.closest("button");if(!b)return;kd=b.dataset.k;[...$("#kd").children].forEach(x=>x.setAttribute("aria-pressed",x===b));$("#cf").classList.toggle("hide",kd!=="customer")};
+  $("#srcs").onclick=e=>{const b=e.target.closest("button");if(!b)return;[...$("#srcs").children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
+  if(pre.kind==="customer"||shImgs.length){kd="customer";[...$("#kd").children].forEach(x=>x.setAttribute("aria-pressed",x.dataset.k===kd));$("#cf").classList.remove("hide")}
   $("#n").focus();
   attachSuggest($("#n"),()=>$("#k").focus());
   loadBC();
@@ -832,6 +858,7 @@ function openAdd(pre={}){
     const d=items.find(i=>(i.status==="needed"||i.status==="ordered")&&norm(i.name)===norm(name));
     if(d&&!confirm("الصنف ده موجود بالفعل. تضيفه برضو؟"))return;
     const o={name,qty:$("#k").value||1,kind:kd,customer:kd==="customer"?$("#cu").value.trim():"",phone:kd==="customer"?$("#ph").value.trim():"",note:$("#nt").value.trim(),urgent:$("#ur").checked};
+    if(kd==="customer"){const sb=$("#srcs").querySelector("[aria-pressed=true]");o.src=sb?sb.dataset.k:"vs";o.owner=$("#own").value||"";if(o.owner)o.ownedAt=serverTimestamp()}
     if(shImgs.length){const imgs=shImgs;shImgs=[];try{const r=await addDoc(collection(db,"imgs"),{d:imgs,by:me.name,ts:serverTimestamp()});o.imgId=r.id}catch(e){wfail(e)}}
     put(o).catch(wfail);
     close();
