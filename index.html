@@ -832,7 +832,7 @@ function openAdd(pre={}){
   ${("BarcodeDetector" in window)?'<button type="button" class="a" id="scan">📷 مسح باركود الصنف</button>':""}
   <div id="dup"></div>
   <div id="cf" class="${kd==="customer"?"":"hide"}" style="display:grid;gap:10px"><input class="in" id="cu" placeholder="اسم العميل">
-  <input class="in" id="ph" type="tel" placeholder="رقم العميل" dir="ltr" value="${esc(pre.phone||"")}">
+  <div style="display:flex;gap:8px"><input class="in" id="ph" type="tel" placeholder="رقم العميل (واتساب)" dir="ltr" value="${esc(pre.phone||"")}" style="flex:1"><button type="button" class="a" id="phpaste" style="white-space:nowrap">📋 الصق الرقم</button></div><div id="phinfo" class="meta"></div>
   <div class="meta">الطلب جه منين؟</div><div class="seg" id="srcs" style="grid-template-columns:repeat(3,1fr)">${Object.entries(SRC).map(([k,v])=>`<button data-k="${k}" aria-pressed="${k===((shImgs.length||pre.phone)?"wa":"vs")}">${v}</button>`).join("")}</div>
   <div class="meta">مين ماسك الطلب ده؟</div><select class="in" id="own">${staffNames().map(n=>`<option${n===me.name?" selected":""}>${esc(n)}</option>`).join("")}<option value="">محدش لسه</option></select></div>
   <input class="in" id="nt" placeholder="ملاحظة (اختياري)" value="${esc(pre.note||"")}">
@@ -841,6 +841,10 @@ function openAdd(pre={}){
   <button class="btn" id="sv">حفظ</button>
   <button class="a" id="bulk">لصق من إكسل</button>`);
   $("#kd").onclick=e=>{const b=e.target.closest("button");if(!b)return;kd=b.dataset.k;[...$("#kd").children].forEach(x=>x.setAttribute("aria-pressed",x===b));$("#cf").classList.toggle("hide",kd!=="customer")};
+  const normPh=v=>{const m=a2e(String(v||"")).replace(/[\s\-()]/g,"").match(/(?:\+?20|0)?(1[0-9]{9})/);return m?"0"+m[1]:""};
+  const phLook=()=>{const v=normPh($("#ph").value);if(!v){$("#phinfo").textContent="";return}const f=items.find(i=>normPh(i.phone)===v&&i.customer);$("#phinfo").innerHTML=f?`✅ العميل ده سجّل قبل كده: <b>${esc(f.customer)}</b>`:"رقم جديد";if(f&&!$("#cu").value.trim())$("#cu").value=f.customer};
+  $("#ph").oninput=phLook;phLook();
+  $("#phpaste").onclick=async()=>{try{const t=await navigator.clipboard.readText();const v=normPh(t);if(v){$("#ph").value=v;phLook();say("اتلصق الرقم "+v)}else say("الحافظة مفيهاش رقم موبايل — انسخ الرقم من واتساب الأول")}catch(e){say("مش قادر أقرا الحافظة — اضغط في الخانة والصق بإيدك")}};
   $("#srcs").onclick=e=>{const b=e.target.closest("button");if(!b)return;[...$("#srcs").children].forEach(x=>x.setAttribute("aria-pressed",x===b))};
   if(pre.kind==="customer"||shImgs.length){kd="customer";[...$("#kd").children].forEach(x=>x.setAttribute("aria-pressed",x.dataset.k===kd));$("#cf").classList.remove("hide")}
   $("#n").focus();
@@ -858,7 +862,7 @@ function openAdd(pre={}){
     const d=items.find(i=>(i.status==="needed"||i.status==="ordered")&&norm(i.name)===norm(name));
     if(d&&!confirm("الصنف ده موجود بالفعل. تضيفه برضو؟"))return;
     const o={name,qty:$("#k").value||1,kind:kd,customer:kd==="customer"?$("#cu").value.trim():"",phone:kd==="customer"?$("#ph").value.trim():"",note:$("#nt").value.trim(),urgent:$("#ur").checked};
-    if(kd==="customer"){const sb=$("#srcs").querySelector("[aria-pressed=true]");o.src=sb?sb.dataset.k:"vs";o.owner=$("#own").value||"";if(o.owner)o.ownedAt=serverTimestamp()}
+    if(kd==="customer"){o.phone=normPh($("#ph").value)||$("#ph").value.trim();const sb0=$("#srcs").querySelector("[aria-pressed=true]");if(sb0&&sb0.dataset.k==="wa"&&!o.phone&&!confirm("مفيش رقم عميل. تحفظ من غير رقم؟"))return;const sb=$("#srcs").querySelector("[aria-pressed=true]");o.src=sb?sb.dataset.k:"vs";o.owner=$("#own").value||"";if(o.owner)o.ownedAt=serverTimestamp()}
     if(shImgs.length){const imgs=shImgs;shImgs=[];try{const r=await addDoc(collection(db,"imgs"),{d:imgs,by:me.name,ts:serverTimestamp()});o.imgId=r.id}catch(e){wfail(e)}}
     put(o).catch(wfail);
     close();
@@ -1116,6 +1120,7 @@ function importSheet(){
       else if(i.status==="arrived"&&!recent.has(k)){const t=tmOf(i.arrivedAt);if(t&&bdAge(t)<=2)recent.set(k,{st:"arrived",it:i,t})}
     }
     const kind=$("#xco")&&$("#xco").checked?"cosmo":"stock";
+    const IMPORT_ALL=true; /* مؤقت: true = استورد كل أصناف الإكسل من غير تخطّي. غيّرها لـ false لإرجاع التخطّي */
     let skipped=0,first=true;const go=[],hold=[],seen=new Set(),SK=[];
     for(let line of $("#xt").value.split(/\r?\n/)){
       line=line.trim();if(!line)continue;
@@ -1123,11 +1128,11 @@ function importSheet(){
       const nm=c[0];if(!nm)continue;
       if(first){first=false;if(/^(الصنف|اسم|الاسم|name|item|م|#)/i.test(nm))continue}
       const k=norm(nm);
-      if(have.has(k)||seen.has(k)){skipped++;SK.push({n:nm,w:have.has(k)?"مكرر: موجود في «مسجّل»":"مكرر: متكرر في الملف نفسه"});continue}
+      if(!IMPORT_ALL&&(have.has(k)||seen.has(k))){skipped++;SK.push({n:nm,w:have.has(k)?"مكرر: موجود في «مسجّل»":"مكرر: متكرر في الملف نفسه"});continue}
       seen.add(k);
       const av=parseFloat(a2e(c[4]||""));const r={name:nm,qty:parseInt(a2e(c[1]||""))||1,kind,form:formOf(nm),...(av>0?{avg:av}:{}),...(parseFloat(a2e(c[2]||""))>0?{price:parseFloat(a2e(c[2]))}:{})};
       const m=recent.get(k);
-      const sv=a2e(c[3]||"").trim();if(m)hold.push({r,m,stock:sv===""?null:sv});else go.push(r);
+      const sv=a2e(c[3]||"").trim();if(m&&!IMPORT_ALL)hold.push({r,m,stock:sv===""?null:sv});else go.push(r);
     }
     const finish=async(extra)=>{
       const all=go.concat(extra);
