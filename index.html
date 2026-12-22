@@ -77,7 +77,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
 .tabs{grid-column:1/-1;order:4}#kindf{grid-column:span 6;order:5}#dayf{grid-column:span 6;order:6}
 .chips,.oq,#okf,#odf,.ordb{max-width:960px;margin-inline:auto;width:100%}
 }
-@media(max-width:899px){.tools{grid-template-columns:1fr 1fr;gap:8px}.tools>*{grid-column:1/-1}.tools>#rcvmode,.tools>#dbtmode,.tools>#olgmode,.tools>#vfmode,.tools>#attmode,.tools>#salmode{grid-column:auto;padding:12px 6px;font-size:14px;line-height:1.35}.tools>#ordmode{padding:14px 16px}}
+@media(max-width:899px){.tools{grid-template-columns:1fr 1fr;gap:8px}.tools>*{grid-column:1/-1}.tools>#rcvmode,.tools>#dbtmode,.tools>#olgmode,.tools>#vfmode,.tools>#attmode,.tools>#invmode,.tools>#salmode{grid-column:auto;padding:12px 6px;font-size:14px;line-height:1.35}.tools>#ordmode{padding:14px 16px}}
 .ord{position:fixed;inset:0;background:var(--paper);z-index:15;overflow:auto;padding-top:env(safe-area-inset-top)}
 .ordh{display:flex;gap:10px;align-items:center;padding:12px 16px;background:var(--ink);color:#fff;position:sticky;top:0;z-index:2;font-size:18px}
 .ordh .a{background:rgba(255,255,255,.15);color:#fff;border:0}
@@ -171,6 +171,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
     <button class="btn big" id="dbtmode" style="background:var(--need)">💬 مطالبة العملاء</button>
     <button class="btn big" id="olgmode" style="background:#5b4b9a">📚 سجل الطلبيات</button>
     <button class="btn big" id="vfmode" style="background:#c0392b">💵 تحويلات فودافون كاش</button>
+    <button class="btn big" id="invmode" style="background:#0e7c86">📋 جرد الرصيد</button>
     <button class="btn big" id="attmode" style="background:#2b6c8f">🕘 حضور وانصراف</button>
     <button class="btn big" id="salmode" style="background:#1f7a4d">📊 KPI والمرتبات</button>
     <button class="a hide" id="pend" style="border-color:var(--bad);color:var(--bad);font-weight:700;padding:12px"></button>
@@ -233,7 +234,7 @@ main{padding:12px 16px 110px;display:grid;gap:10px}
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,getDocs,addDoc,updateDoc,deleteDoc,doc,onSnapshot,query,orderBy,limit,setDoc,getDoc,serverTimestamp,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,getDocs,addDoc,updateDoc,deleteDoc,doc,onSnapshot,query,orderBy,limit,where,setDoc,getDoc,serverTimestamp,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 /* ====== الصق هنا بيانات Firebase (Project settings > General > pharmacy-web > Config) ====== */
 const firebaseConfig={
@@ -816,7 +817,7 @@ async function scanBC(cb,multi){
       if(!live)return;
       try{const r=await det.detect(v);if(r.length&&r[0].rawValue){const c=r[0].rawValue,now=Date.now();
         if(!multi){stop();cb(c);return}
-        if(c!==last||now-lt>2500){last=c;lt=now;n++;ov.querySelector("#scn").textContent="اتمسح "+n+" • آخر باركود: "+c;if(navigator.vibrate)navigator.vibrate(80);cb(c)}}}catch(e){}
+        const pv=lt;lt=now;if(c!==last||(multi==="inv"?now-pv>900:now-pv>2500)){last=c;n++;ov.querySelector("#scn").textContent="اتمسح "+n+" • آخر باركود: "+c;if(navigator.vibrate)navigator.vibrate(80);cb(c)}}}catch(e){}
       setTimeout(tick,multi?150:200);
     };
     tick();
@@ -1649,6 +1650,125 @@ async function attReport(){
   <div style="max-height:55vh;overflow:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="text-align:right"><th>اليوم</th><th>الموظف</th><th>حضور</th><th>انصراف</th><th>ساعات</th></tr>${rows.map(r=>`<tr style="border-top:1px solid var(--line)"><td>${dt(r.day)}</td><td>${esc(r.name)}</td><td>${hmT(r.a)}</td><td>${r.b?hmT(r.b):'<span style="color:var(--bad)">ناقص</span>'}</td><td>${r.h?r.h.toFixed(1):"—"}</td></tr>`).join("")}</table></div>`;
 }
 $("#attmode").onclick=openAtt;
+/* ===== جرد الرصيد (رصيد بداية لكل صنف بوقته) ===== */
+const hash36=s=>{let h=5381;for(const c of String(s))h=((h<<5)+h+c.charCodeAt(0))>>>0;return h.toString(36)};
+let BCN=null;
+function bcOfName(n){
+  if(!BC||!BC.size)return null;
+  if(!BCN||BCN.size===0){BCN=new Map();for(const [b,nm] of BC)BCN.set(String(nm).toLowerCase(),b)}
+  return BCN.get(String(n).toLowerCase())||null;
+}
+function beep(ok){try{const A=window.__ac||(window.__ac=new (window.AudioContext||window.webkitAudioContext)());const o=A.createOscillator(),g=A.createGain();o.connect(g);g.connect(A.destination);o.frequency.value=ok?1000:300;g.gain.value=.12;o.start();o.stop(A.currentTime+(ok?.09:.25))}catch(e){}}
+function fmtBS(x){const b=+x.b||0,s=+x.s||0;return (b?b+" علبة":"")+(b&&s?" + ":"")+(s?s+" شريط":"")||"0"}
+function openInv(){
+  loadBC();
+  let ST=new Map(),RND=null,shelf=ls("invshelf")||"",un=null,hist=[],lastKey=null,stop=null;
+  const sessMine=new Set();
+  const html=()=>`<h2>📋 جرد الرصيد</h2>
+  <div class="meta" id="ivh">بيتحمّل…</div>
+  <div class="row"><input class="in" id="ivs" placeholder="اسم الرف (اختياري) مثال: رف 3" value="${esc(shelf)}" autocomplete="off"></div>
+  <div class="row"><input class="in" id="ivb" placeholder="امسح الباركود، أو اكتب اسم الصنف" autocomplete="off" dir="auto">${("BarcodeDetector" in window)?'<button type="button" class="a" id="ivc" style="white-space:nowrap">📷 كاميرا</button>':""}</div>
+  <div id="ivu" class="hide" style="padding:8px;border:1px solid var(--bad);border-radius:10px;margin:6px 0"></div>
+  <div class="row"><button class="a" id="ivz" style="flex:1">↩ تراجع عن آخر مسح</button></div>
+  <div id="ivl" style="max-height:38vh;overflow:auto;display:grid;gap:6px;margin:8px 0"></div>
+  <button class="a" id="ivn" style="font-size:13px">🆕 ابدأ جرد جديد (يصفّر عدّاد الجرد، الأرصدة القديمة تفضل)</button>
+  <button class="a" id="ivw" style="font-size:13px;color:var(--bad);border-color:var(--bad)">🗑 مسح كل الأرصدة (المالك فقط)</button>
+  <button class="a" id="ivx">إغلاق</button>`;
+  const draw=()=>{
+    const all=[...ST.values()];
+    $("#ivh").textContent=`جرد ${RND?RND.id:""} • اتعدّ ${all.length} صنف`;
+    const L=all.sort((a,b)=>(b.at&&b.at.seconds||9e9)-(a.at&&a.at.seconds||9e9)).slice(0,40);
+    $("#ivl").innerHTML=L.length?L.map(x=>`<button type="button" data-k="${esc(x.k)}" style="text-align:right;display:flex;gap:8px;align-items:center;padding:9px 10px;border:1px solid ${x.k===lastKey?"var(--ok)":"#d9d9d9"};border-radius:10px;background:${x.k===lastKey?"#e8f6ee":"#fff"}"><span style="flex:1" dir="auto">✅ ${esc(x.n)}${x.shelf?` <small style="color:#777">• ${esc(x.shelf)}</small>`:""}</span><b>${esc(fmtBS(x))}</b></button>`).join(""):"امسح أول صنف…";
+  };
+  const keyFor=(bc,name)=>bc||("nm_"+hash36(String(name).toLowerCase()));
+  const save=async(k,d)=>{
+    const cur=ST.get(k);hist.push({k,prev:cur?{...cur}:null});if(hist.length>30)hist.shift();
+    const rec={...d,k,inv:RND.id,at:{seconds:Date.now()/1000+1}};ST.set(k,rec);lastKey=k;draw();
+    try{await setDoc(doc(db,"stock",k),{n:d.n,bc:d.bc||"",b:d.b,s:d.s,shelf:d.shelf||"",by:me.name,inv:RND.id,at:serverTimestamp()})}catch(e){wfail(e)}
+  };
+  const addOne=(bc,name)=>{
+    if(!RND)return;
+    const k=keyFor(bc,name),cur=ST.get(k);
+    shelf=($("#ivs").value||"").trim();try{localStorage.setItem("invshelf",shelf)}catch(e){}
+    if(cur){
+      if(cur.by&&cur.by!==me.name&&!sessMine.has(k)){
+        if(!confirm(`«${name}» اتعدّ قبل كده بواسطة ${cur.by}: ${fmtBS(cur)}.\nموافق = زوّد علبة، إلغاء = بدّل الرقم بعلبة واحدة`)){sessMine.add(k);beep(true);return save(k,{n:name,bc,b:1,s:0,shelf})}
+      }
+      sessMine.add(k);beep(true);return save(k,{n:name,bc,b:(+cur.b||0)+1,s:+cur.s||0,shelf:shelf||cur.shelf});
+    }
+    sessMine.add(k);beep(true);if(navigator.vibrate)navigator.vibrate(40);save(k,{n:name,bc,b:1,s:0,shelf});
+  };
+  const onCode=raw=>{
+    const code=a2e(String(raw||"")).replace(/\D/g,"");if(code.length<6)return;
+    if(!BC||!BC.size){say("قايمة الباركود لسه بتتحمّل، جرّب كمان ثانية");return}
+    const name=BC.get(code);
+    if(name){un=null;$("#ivu").classList.add("hide");addOne(code,name)}
+    else{beep(false);un=code;showUn()}
+  };
+  const showUn=()=>{
+    const u=$("#ivu");u.classList.remove("hide");
+    u.innerHTML=`<div>⚠ باركود مش معروف: <b dir="ltr">${esc(un)}</b></div><div class="meta">اكتب اسم الصنف واختاره من القايمة، فيتربط بالباركود ده.</div><input class="in" id="ivun" placeholder="اسم الصنف" autocomplete="off" dir="auto"><button class="a" id="ivus">تجاهل</button>`;
+    $("#ivus").onclick=()=>{un=null;u.classList.add("hide")};
+    attachSuggest($("#ivun"),()=>{const nm=$("#ivun").value.trim();if(!nm||!un)return;const bc=un;un=null;u.classList.add("hide");try{BC.set(bc,nm)}catch(e){}addOne(bc,nm);$("#ivb").focus()});
+  };
+  const edit=k=>{
+    const x=ST.get(k);if(!x)return;
+    open(`<h2 dir="auto">${esc(x.n)}</h2><div class="row"><label style="flex:1">علب<input class="in" id="eb" type="number" inputmode="numeric" min="0" value="${+x.b||0}"></label><label style="flex:1">شرايط<input class="in" id="es" type="number" inputmode="numeric" min="0" value="${+x.s||0}"></label></div><button class="btn" id="eok" style="background:var(--ok)">حفظ</button><button class="a" id="edl" style="color:var(--bad)">🗑 شيل الصنف من الجرد</button><button class="a" id="ecl">رجوع</button>`);
+    $("#ecl").onclick=()=>{paint()};
+    $("#eok").onclick=async()=>{const b=Math.max(0,parseInt(a2e($("#eb").value))||0),s=Math.max(0,parseInt(a2e($("#es").value))||0);await save(k,{n:x.n,bc:x.bc,b,s,shelf:x.shelf});paint()};
+    $("#edl").onclick=async()=>{if(!confirm("تشيل «"+x.n+"» من الجرد؟"))return;ST.delete(k);try{await deleteDoc(doc(db,"stock",k))}catch(e){wfail(e)}paint()};
+  };
+  const paint=()=>{
+    open(html());draw();
+    $("#ivx").onclick=()=>{stop&&stop();close()};
+    $("#ivb").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const v=a2e($("#ivb").value).trim();$("#ivb").value="";if(/^\d{6,}$/.test(v))onCode(v);else if(v){const L=suggest(v);if(L.length){const nm=L[0].n;addOne(bcOfName(nm),nm)}else say("مفيش صنف بالاسم ده")}}};
+    $("#ivb").oninput=()=>{const t=a2e($("#ivb").value).trim();if(/^\d{13}$/.test(t)){$("#ivb").value="";onCode(t)}};
+    attachSuggest($("#ivb"),()=>{const nm=$("#ivb").value.trim();$("#ivb").value="";if(nm)addOne(bcOfName(nm),nm)});
+    if($("#ivc"))$("#ivc").onclick=()=>scanBC(onCode,"inv");
+    $("#ivz").onclick=async()=>{
+      const h=hist.pop();if(!h){say("مفيش حاجة تتراجع عنها");return}
+      if(h.prev){ST.set(h.k,h.prev);try{await setDoc(doc(db,"stock",h.k),{n:h.prev.n,bc:h.prev.bc||"",b:h.prev.b,s:h.prev.s,shelf:h.prev.shelf||"",by:h.prev.by||me.name,inv:RND.id,at:serverTimestamp()})}catch(e){wfail(e)}}
+      else{ST.delete(h.k);try{await deleteDoc(doc(db,"stock",h.k))}catch(e){wfail(e)}}
+      lastKey=null;draw();say("اتراجع")};
+    $("#ivl").onclick=e=>{const b=e.target.closest("[data-k]");if(b)edit(b.dataset.k)};
+    $("#ivn").onclick=async()=>{
+      if(!confirm("تبدأ جرد جديد؟ العدّاد هيبدأ من صفر، والأرصدة القديمة هتفضل محفوظة لحد ما تتعدّ تاني."))return;
+      const id=new Date().toLocaleDateString("en-CA")+"-"+Math.floor(Math.random()*90+10);
+      try{await setDoc(doc(db,"settings","inv"),{id,by:me.name,ts:serverTimestamp()});RND={id};ST=new Map();hist=[];sessMine.clear();lastKey=null;sub();draw();say("بدأ جرد جديد")}catch(e){wfail(e)}};
+    $("#ivw").onclick=async()=>{
+      if(!(await ownerAuth()))return;
+      let n=0,docs=[];
+      try{const sn=await getDocs(collection(db,"stock"));sn.forEach(d=>docs.push(d.ref));n=docs.length}catch(e){wfail(e);return}
+      if(!n){say("مفيش أرصدة محفوظة");return}
+      if(!confirm(`⚠️ هتمسح أرصدة ${n} صنف من الجرد كله.\nالمسح نهائي ومفيش رجوع.\n\nمتأكد؟`))return;
+      const w=prompt("تأكيد أخير: اكتب كلمة  مسح  عشان تكمل");
+      if(w==null||a2e(w).trim()!=="مسح"){say("اتلغى المسح");return}
+      try{
+        for(let i=0;i<docs.length;i+=400){const b=writeBatch(db);docs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit();say(`بيتمسح… ${Math.min(i+400,n)}/${n}`)}
+        const id=new Date().toLocaleDateString("en-CA")+"-"+Math.floor(Math.random()*90+10);
+        await setDoc(doc(db,"settings","inv"),{id,by:me.name,ts:serverTimestamp()});
+        RND={id};ST=new Map();hist=[];sessMine.clear();lastKey=null;sub();draw();say(`✅ اتمسح ${n} صنف`);
+      }catch(e){wfail(e)}
+    };
+    setTimeout(()=>{const x=$("#ivb");x&&x.focus()},60);
+  };
+  const sub=()=>{
+    stop&&stop();
+    stop=onSnapshot(query(collection(db,"stock"),where("inv","==",RND.id)),sn=>{
+      const m=new Map();sn.forEach(d=>{const v=d.data();m.set(d.id,{...v,k:d.id});try{if(v.bc&&v.n&&BC&&!BC.has(v.bc))BC.set(v.bc,v.n)}catch(e){}});
+      ST=m;if($("#ivl"))draw()},e=>wfail(e));
+  };
+  (async()=>{
+    try{
+      const sn=await getDoc(doc(db,"settings","inv"));
+      if(sn.exists())RND=sn.data();
+      else{const id=new Date().toLocaleDateString("en-CA")+"-01";RND={id};await setDoc(doc(db,"settings","inv"),{id,by:me.name,ts:serverTimestamp()})}
+    }catch(e){wfail(e);return}
+    paint();sub();
+  })();
+}
+$("#invmode").onclick=openInv;
+
 
 /* ===== تقرير مبيعات البائعين (شهري) ===== */
 async function ownerAuth(){
