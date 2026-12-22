@@ -801,11 +801,12 @@ function attachSuggest(inp,onpick){
   inp.addEventListener("input",draw);
 }
 
-async function scanBC(cb,multi){
+async function scanBC(cb,multi,onOv){
   const ov=document.createElement("div");
   ov.style.cssText="position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column";
   ov.innerHTML='<div id="scn" style="color:#fff;text-align:center;padding:10px;font-size:16px">وجّه الكاميرا على الباركود</div><video playsinline muted style="flex:1;width:100%;object-fit:cover;min-height:0"></video><button type="button" style="padding:16px;font-size:18px;border:0;background:#fff">'+(multi?"تم":"إلغاء")+'</button>';
   document.body.appendChild(ov);
+  if(onOv)try{onOv(ov)}catch(e){}
   const v=ov.querySelector("video");let st=null,live=true,last="",lt=0,n=0;
   const stop=()=>{live=false;try{st&&st.getTracks().forEach(t=>t.stop())}catch(e){}ov.remove()};
   ov.querySelector("button").onclick=stop;
@@ -1662,7 +1663,7 @@ function beep(ok){try{const A=window.__ac||(window.__ac=new (window.AudioContext
 function fmtBS(x){const b=+x.b||0,s=+x.s||0;return (b?b+" علبة":"")+(b&&s?" + ":"")+(s?s+" شريط":"")||"0"}
 function openInv(){
   loadBC();
-  let ST=new Map(),RND=null,shelf=ls("invshelf")||"",un=null,hist=[],lastKey=null,stop=null;
+  let ph=null,applyPend=null,ST=new Map(),RND=null,shelf=ls("invshelf")||"",un=null,hist=[],lastKey=null,stop=null;
   const sessMine=new Set();
   const html=()=>`<h2>📋 جرد الرصيد</h2>
   <div class="meta" id="ivh">بيتحمّل…</div>
@@ -1683,7 +1684,7 @@ function openInv(){
   const keyFor=(bc,name)=>bc||("nm_"+hash36(String(name).toLowerCase()));
   const save=async(k,d)=>{
     const cur=ST.get(k);hist.push({k,prev:cur?{...cur}:null});if(hist.length>30)hist.shift();
-    const rec={...d,k,inv:RND.id,at:{seconds:Date.now()/1000+1}};ST.set(k,rec);lastKey=k;draw();
+    const rec={...d,k,inv:RND.id,at:{seconds:Date.now()/1000+1}};ST.set(k,rec);lastKey=k;draw();ph&&ph();
     try{await setDoc(doc(db,"stock",k),{n:d.n,bc:d.bc||"",b:d.b,s:d.s,shelf:d.shelf||"",by:me.name,inv:RND.id,at:serverTimestamp()})}catch(e){wfail(e)}
   };
   const addOne=(bc,name)=>{
@@ -1700,10 +1701,11 @@ function openInv(){
   };
   const onCode=raw=>{
     const code=a2e(String(raw||"")).replace(/\D/g,"");if(code.length<6)return;
+    if(applyPend)applyPend();
     if(!BC||!BC.size){say("قايمة الباركود لسه بتتحمّل، جرّب كمان ثانية");return}
     const name=BC.get(code);
     if(name){un=null;$("#ivu").classList.add("hide");addOne(code,name)}
-    else{beep(false);un=code;showUn()}
+    else{beep(false);un=code;showUn();ph&&ph()}
   };
   const showUn=()=>{
     const u=$("#ivu");u.classList.remove("hide");
@@ -1724,7 +1726,27 @@ function openInv(){
     $("#ivb").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const v=a2e($("#ivb").value).trim();$("#ivb").value="";if(/^\d{6,}$/.test(v))onCode(v);else if(v){const L=suggest(v);if(L.length){const nm=L[0].n;addOne(bcOfName(nm),nm)}else say("مفيش صنف بالاسم ده")}}};
     $("#ivb").oninput=()=>{const t=a2e($("#ivb").value).trim();if(/^\d{13}$/.test(t)){$("#ivb").value="";onCode(t)}};
     attachSuggest($("#ivb"),()=>{const nm=$("#ivb").value.trim();$("#ivb").value="";if(nm)addOne(bcOfName(nm),nm)});
-    if($("#ivc"))$("#ivc").onclick=()=>scanBC(onCode,"inv");
+    if($("#ivc"))$("#ivc").onclick=()=>scanBC(onCode,"inv",ov=>{
+      const bt=ov.querySelector("button"),pn=document.createElement("div");
+      pn.style.cssText="background:#fff;padding:10px 12px;display:grid;gap:8px";
+      pn.innerHTML='<div id="cpn" dir="auto" style="font-size:16px;font-weight:700;min-height:22px">امسح أول صنف…</div><div style="display:flex;gap:8px;align-items:center"><label style="flex:1;font-size:13px">علب<input id="cpb" type="number" inputmode="numeric" min="0" placeholder="1" style="width:100%;font-size:22px;padding:8px;box-sizing:border-box"></label><label style="flex:1;font-size:13px">شرايط<input id="cps" type="number" inputmode="numeric" min="0" placeholder="0" style="width:100%;font-size:22px;padding:8px;box-sizing:border-box"></label><button type="button" id="cpo" style="flex:1;font-size:18px;padding:14px 8px;background:#1e8e5a;color:#fff;border:0;border-radius:10px">✔ حفظ</button></div>';
+      ov.insertBefore(pn,bt);
+      const gb=()=>pn.querySelector("#cpb"),gs=()=>pn.querySelector("#cps");
+      ph=()=>{
+        const x=lastKey&&ST.get(lastKey);
+        pn.querySelector("#cpn").textContent=un?("⚠ باركود مش معروف: "+un+" (اقفل الكاميرا واكتب اسمه)"):(x?`${x.n} ← ${fmtBS(x)}`:"امسح أول صنف…");
+        gb().value="";gs().value="";
+      };
+      applyPend=()=>{
+        const bv=gb().value,sv=gs().value;if(bv===""&&sv==="")return;
+        const k=lastKey,x=k&&ST.get(k);if(!x)return;
+        const b=bv===""?(+x.b||0):Math.max(0,parseInt(a2e(bv))||0),s2=sv===""?(+x.s||0):Math.max(0,parseInt(a2e(sv))||0);
+        gb().value="";gs().value="";
+        save(k,{n:x.n,bc:x.bc,b,s:s2,shelf:x.shelf});
+      };
+      pn.querySelector("#cpo").onclick=()=>{applyPend();beep(true)};
+      new MutationObserver(()=>{if(!document.body.contains(ov)){ph=null;applyPend=null}}).observe(document.body,{childList:true});
+    });
     $("#ivz").onclick=async()=>{
       const h=hist.pop();if(!h){say("مفيش حاجة تتراجع عنها");return}
       if(h.prev){ST.set(h.k,h.prev);try{await setDoc(doc(db,"stock",h.k),{n:h.prev.n,bc:h.prev.bc||"",b:h.prev.b,s:h.prev.s,shelf:h.prev.shelf||"",by:h.prev.by||me.name,inv:RND.id,at:serverTimestamp()})}catch(e){wfail(e)}}
